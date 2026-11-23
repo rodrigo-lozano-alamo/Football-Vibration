@@ -125,7 +125,7 @@
      Botones − y + en lugar de deslizadores: más fáciles con lector de pantalla y con poca precisión (D-10).
      Los cambios se aplican al momento para poder probarlos; «Guardar» los conserva y «Descartar» los deshace. */
   var copiaAjustes = null;
-  var CAMPOS = ['intensidad', 'reforzado', 'volumen', 'narracion'];
+  var CAMPOS = ['intensidad', 'reforzado', 'sonido', 'volumen', 'narracion'];
 
   function hayCambios() {
     return copiaAjustes && CAMPOS.some(function (c) { return copiaAjustes[c] !== FV.prefs[c]; });
@@ -171,6 +171,10 @@
              Así no se oye dos veces «activado» (Iteración 2). */
           'Pulsos reforzados<span aria-hidden="true">: <span id="t-reforzado">' + (prefs.reforzado ? 'activado' : 'desactivado') + '</span></span></button>' +
         '<p id="ayuda-reforzado">Vibraciones más largas, para notarlas mejor.</p>' +
+        /* P3: sonido de los eventos, con el mismo ritmo que la vibración. */
+        '<button type="button" class="btn" role="switch" data-accion="sonido" aria-checked="' + prefs.sonido + '" aria-describedby="ayuda-sonido">' +
+          'Sonido de los eventos<span aria-hidden="true">: <span id="t-sonido">' + (prefs.sonido ? 'activado' : 'desactivado') + '</span></span></button>' +
+        '<p id="ayuda-sonido">Pitidos con el mismo ritmo que la vibración.' + (FV.vibracionDisponible ? '' : ' Este móvil no vibra desde la app: actívalo para notar los eventos.') + '</p>' +
         ajuste('Volumen', 'volumen') +
         ui.grupo({ nombre: 'narracion', leyenda: 'Nivel de narración', valor: prefs.narracion, cambio: 'narracion',
           opciones: [['minima', 'Mínima: solo los eventos'], ['normal', 'Normal'], ['detallada', 'Detallada']] }) +
@@ -215,6 +219,14 @@
         document.getElementById('t-reforzado').textContent = prefs.reforzado ? 'activado' : 'desactivado';
         FV.vibrar('confirmacion', 'movil');
         FV.avisar('Pulsos reforzados ' + (prefs.reforzado ? 'activados.' : 'desactivados.'));
+      },
+      sonido: function (b) {
+        var prefs = FV.prefs;
+        prefs.sonido = !prefs.sonido;
+        b.setAttribute('aria-checked', String(prefs.sonido));
+        document.getElementById('t-sonido').textContent = prefs.sonido ? 'activado' : 'desactivado';
+        if (prefs.sonido) FV.sonarPatron(FV.patronMs('falta'));   // muestra de cómo suena
+        FV.avisar('Sonido de los eventos ' + (prefs.sonido ? 'activado.' : 'desactivado.'));
       },
       narracion: function (campo) {
         FV.prefs.narracion = campo.value;

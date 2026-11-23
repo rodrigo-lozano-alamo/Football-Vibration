@@ -1,4 +1,7 @@
-/* Motor del partido simulado: un temporizador avanza los minutos y reproduce los eventos del JSON. */
+/* Motor del partido.
+   - Partido de ejemplo: un temporizador avanza los minutos y reproduce los eventos del JSON.
+   - Partido real (P3): no hay temporizador; directo.js consulta la API cada pocos segundos y entrega
+     cada jugada nueva a P.procesar(), igual que si viniera del JSON. Así el resto de la app no cambia. */
 (function (FV) {
   'use strict';
 
@@ -8,7 +11,8 @@
   function minuscula(texto) { return texto.charAt(0).toLowerCase() + texto.slice(1); }
 
   P.buscar = function (id) {
-    return FV.datos.partidos.filter(function (p) { return p.id === id; })[0];
+    var ejemplo = FV.datos ? FV.datos.partidos.filter(function (p) { return p.id === id; })[0] : null;
+    return ejemplo || (FV.directo && FV.directo.buscar(id));
   };
 
   P.marcadorTexto = function (marcador) {
@@ -19,6 +23,8 @@
   /* Hacia dónde ataca el equipo del usuario. En la segunda parte se cambia de campo. */
   P.textoAtaque = function () {
     var e = P.e;
+    // En los partidos reales no sabemos hacia qué lado ataca cada equipo: no se dice nada que pueda ser falso.
+    if (e.p.real) return '';
     var localDerecha = e.parte === 1;
     var equipo = FV.sesion.equipo;
     var derecha = equipo === 'visitante' ? !localDerecha : localDerecha;
@@ -27,13 +33,19 @@
   };
 
   /* ---------- Ciclo de vida ---------- */
+  /* Devuelve una promesa: en los partidos reales se resuelve cuando ha llegado el primer detalle del partido. */
   P.iniciar = function (id) {
     var p = P.buscar(id);
     var min = p.minutoInicial || 0;
     var marcador = [0, 0];
-    p.eventos.forEach(function (ev) {
-      if (ev.min <= min && ev.marcador) marcador = ev.marcador.slice();
-    });
+    if (p.real) {
+      p.eventos = [];
+      marcador = p.marcadorInicial.slice();
+    } else {
+      p.eventos.forEach(function (ev) {
+        if (ev.min <= min && ev.marcador) marcador = ev.marcador.slice();
+      });
+    }
     P.e = {
       p: p,
       min: min,                       // minuto real del partido
@@ -48,15 +60,21 @@
       finalizado: false,
       balon: [50, 50],
       iBalon: 0,
-      enPausa: false
+      enPausa: false,
+      sinEmpezar: !!(p.real && p.estado === 'pre')
     };
+    // App Android: la pantalla no se apaga durante el partido (si se apagara, el sistema podría parar la app).
+    if (FV.nativo) FV.nativo.pantallaEncendida(true);
+    if (p.real) return FV.directo.seguir();
     P.reanudar();
+    return Promise.resolve();
   };
 
   P.reanudar = function () {
     window.clearInterval(temporizador);
     if (!P.e || P.e.finalizado) return;
     P.e.enPausa = false;
+    if (P.e.p.real) return;          // los partidos reales no tienen temporizador: avanzan con la API
     temporizador = window.setInterval(P.tic, FV.datos.segundosPorMinuto * 1000);
   };
 
@@ -67,6 +85,8 @@
 
   P.detener = function () {
     window.clearInterval(temporizador);
+    if (FV.directo) FV.directo.detener();
+    if (FV.nativo) FV.nativo.pantallaEncendida(false);
     P.e = null;
   };
 
@@ -102,6 +122,7 @@
   P.saltar = function () {
     var e = P.e;
     if (!e || e.finalizado) return;
+    if (e.p.real) { FV.directo.consultarYa(); return; }
     var siguientes = e.p.eventos.filter(function (ev) { return ev.min > e.min; });
     if (siguientes.length) e.min = siguientes[0].min - 1;
     if (e.internet) e.minMostrado = e.min;
@@ -140,7 +161,8 @@
       // Los comentarios solo se narran en el nivel «Detallada» (R9.4.1, R9.6.1).
       if (FV.prefs.narracion === 'detallada' && !FV.lecturaActiva()) FV.narrar(ev.largo);
     } else if (ev.tipo === 'inicio') {
-      e.ultimo = { texto: 'Empieza el partido. ' + P.textoAtaque(), min: e.min };
+      e.sinEmpezar = false;
+      e.ultimo = { texto: ('Empieza el partido. ' + P.textoAtaque()).trim(), min: e.min };
       FV.vibrar('confirmacion', 'movil');
       FV.narrar(e.ultimo.texto);
     } else if (ev.tipo === 'descanso') {
@@ -151,11 +173,13 @@
       // Aviso de cambio de campo: evita que el usuario siga el balón con el mapa mental al revés (T5).
       e.enDescanso = false;
       e.parte = 2;
-      e.ultimo = { texto: 'Empieza la segunda parte. ' + P.textoAtaque(), min: e.min };
+      e.ultimo = { texto: ('Empieza la segunda parte. ' + P.textoAtaque()).trim(), min: e.min };
       FV.vibrar('confirmacion', 'movil');
       FV.narrar(e.ultimo.texto);
     }
   }
+
+  P.procesar = procesar;
 
   /* Emite un evento deportivo: primero el patrón (canal principal) y después la narración (complemento). */
   P.emitir = function (ev) {
@@ -233,7 +257,8 @@
   };
 
   P.reintentar = function () {
-    // En el prototipo la conexión solo vuelve con el JSON o con el botón del simulador.
+    // Partido real: se vuelve a pedir el partido al momento. Partido de ejemplo: la conexión vuelve con el JSON o con el simulador.
+    if (P.e && P.e.p.real) FV.directo.consultarYa();
     if (P.e && !P.e.internet) FV.avisar('Todavía sin conexión. Sigo intentándolo; te avisaré cuando vuelva.');
   };
 

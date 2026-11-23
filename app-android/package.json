@@ -1,0 +1,19 @@
+{
+  "name": "football-vibration-android",
+  "version": "3.0.0",
+  "private": true,
+  "description": "APK de Football Vibration: envuelve el prototipo web (../prototipo) con Capacitor y añade vibración y voz nativas.",
+  "scripts": {
+    "copiar": "node scripts/copiar-web.mjs",
+    "sync": "node scripts/copiar-web.mjs && npx cap sync android",
+    "abrir": "npx cap open android",
+    "apk": "node scripts/copiar-web.mjs && npx cap sync android && node scripts/compilar-apk.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.2",
+    "@capacitor/core": "^8.6.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.2"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "appId": "es.ufv.footballvibration",
+  "appName": "Football Vibration",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#f3f6f2"
+  }
+}

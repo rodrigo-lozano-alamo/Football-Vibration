@@ -31,6 +31,56 @@
     FV.prefs.volumen = c.volumen;
   }
 
+  /* ---------- Partidos reales (P3) ---------- */
+  function estadoReal(p) {
+    var m = p.marcadorInicial[0] + ' a ' + p.marcadorInicial[1];
+    if (p.estado === 'in') return 'En juego, minuto ' + p.minutoInicial + ', van ' + m;
+    if (p.estado === 'post') return 'Terminado: ' + m;
+    return 'Hoy a las ' + p.hora + '. Aún no ha empezado';
+  }
+
+  function botonReal(p) {
+    return ui.boton(FV.escapar(p.local) + ' contra ' + FV.escapar(p.visitante) + '<small>' + FV.escapar(estadoReal(p)) + '</small>',
+      'elegir', 'grande', 'data-id="' + p.id + '"');
+  }
+
+  /* Lista de partidos reales agrupada por competición. Los del equipo del usuario van primero. */
+  function htmlReales() {
+    var D = FV.directo;
+    if (!D || D.estado === 'sin-cargar' || D.estado === 'cargando') {
+      return '<p class="bloque" role="status">Buscando los partidos de hoy…</p>';
+    }
+    if (D.estado === 'error') {
+      return '<p>' + ui.estado(false, 'No he podido cargar los partidos reales. Comprueba tu conexión.') + '</p>' +
+        ui.boton('Volver a buscar', 'cargarReales');
+    }
+    if (!D.partidos.length) return '<p class="bloque">Hoy no hay partidos en las competiciones que seguimos.</p>';
+    var equipo = (FV.prefs.equipo || '').toLowerCase();
+    var html = '';
+    var mios = equipo ? D.partidos.filter(function (p) { return p.local.toLowerCase() === equipo || p.visitante.toLowerCase() === equipo; }) : [];
+    if (mios.length) html += '<h3>Partidos de tu equipo</h3><div class="pila">' + mios.map(botonReal).join('') + '</div>';
+    var ligas = [];
+    D.partidos.forEach(function (p) { if (ligas.indexOf(p.ligaNombre) === -1) ligas.push(p.ligaNombre); });
+    ligas.forEach(function (liga) {
+      html += '<h3>' + FV.escapar(liga) + '</h3><div class="pila">' +
+        D.partidos.filter(function (p) { return p.ligaNombre === liga && mios.indexOf(p) === -1; }).map(botonReal).join('') + '</div>';
+    });
+    return html + '<p class="nota">Datos en directo de ESPN. La app los consulta cada 15 segundos.</p>';
+  }
+
+  /* Pide los partidos y repinta solo la zona de la lista: no se mueve el foco ni se relee la pantalla. */
+  function cargarReales() {
+    if (!FV.directo) return;
+    var zona = el('reales');
+    if (zona) zona.innerHTML = '<p class="bloque" role="status">Buscando los partidos de hoy…</p>';
+    FV.directo.cargar().then(function (lista) {
+      if (FV.actual() !== 'partidos' || FV.params().elegido || !el('reales')) return;
+      el('reales').innerHTML = htmlReales();
+      FV.avisar(FV.directo.estado === 'error' ? 'No he podido cargar los partidos reales.'
+        : lista.length ? 'He encontrado ' + lista.length + ' partidos de hoy.' : 'Hoy no hay partidos reales.', { sinVoz: true });
+    });
+  }
+
   /* ---------- P08 Elegir partido ---------- */
   FV.pantallas.partidos = {
     titulo: function (p) { return p.elegido ? 'Confirmar partido' : 'Elegir partido'; },
@@ -43,26 +93,38 @@
       if (p.elegido) {
         // Confirmación de equipos y hora antes de seguir (T4).
         var partido = P.buscar(p.elegido);
-        return '<p>Has elegido <strong>' + partido.local + ' contra ' + partido.visitante + '</strong>, hoy a las ' + partido.hora + '.</p>' +
+        return '<p>Has elegido <strong>' + FV.escapar(partido.local) + ' contra ' + FV.escapar(partido.visitante) + '</strong>' +
+          (partido.real ? ' (' + FV.escapar(partido.ligaNombre) + '), ' + estadoReal(partido).toLowerCase() : ', hoy a las ' + partido.hora) + '.</p>' +
           '<form data-form="confirmar" novalidate>' +
           // Si el equipo de la última vez juega este partido, viene ya marcado (menos pasos, Iteración 2).
           ui.grupo({ nombre: 'equipo', leyenda: '¿Con qué equipo vas?', obligatorio: true,
             valor: FV.prefs.equipo === partido.local ? 'local' : FV.prefs.equipo === partido.visitante ? 'visitante' : null,
-            opciones: [['local', partido.local], ['visitante', partido.visitante], ['ninguno', 'Ninguno']] }) +
+            opciones: [['local', FV.escapar(partido.local)], ['visitante', FV.escapar(partido.visitante)], ['ninguno', 'Ninguno']] }) +
           '<div class="acciones">' + ui.boton('Elegir otro', 'otro') +
           '<button type="submit" class="btn principal">Confirmar partido</button></div></form>';
       }
       // Cada partido es un botón con los equipos, la hora y el estado en texto (sin escudos ni colores).
-      /* Aviso de honestidad con el usuario: estos partidos no son reales.
-         Va antes de la lista y es corto, para no alargar la lectura en cada uso. */
-      return '<p class="bloque nota"><strong>Partidos de ejemplo.</strong> Todavía no hemos podido conectar la app con un servicio de datos (API) de partidos reales, así que estos encuentros son simulados.</p>' +
+      /* P3: primero los partidos REALES de hoy (API de ESPN); debajo, los de ejemplo, que se mantienen
+         para practicar y para las pruebas de usabilidad (siempre tienen eventos, a cualquier hora). */
+      return '<h2>Partidos reales de hoy</h2>' +
+        '<div id="reales">' + htmlReales() + '</div>' +
+        '<h2>Partidos de ejemplo</h2>' +
+        '<p class="nota">Simulados, para practicar: tienen goles, faltas y cortes de conexión a cualquier hora.</p>' +
         '<div class="pila">' + FV.datos.partidos.map(function (partido) {
         var estado = partido.minutoInicial ? 'En juego, minuto ' + partido.minutoInicial : 'Hoy a las ' + partido.hora + '. Aún no ha empezado';
-        return ui.boton(partido.local + ' contra ' + partido.visitante + '<small>' + estado + '</small>',
+        return ui.boton(partido.local + ' contra ' + partido.visitante + '<small>Ejemplo · ' + estado + '</small>',
           'elegir', 'grande', 'data-id="' + partido.id + '"');
       }).join('') + '</div>';
     },
+    /* Los partidos reales se piden al entrar (y de nuevo si la lista tiene más de 2 minutos). */
+    alEntrar: function (p) {
+      if (p.elegido || !FV.directo) return;
+      var D = FV.directo;
+      var vieja = D.cargadoEn && Date.now() - D.cargadoEn > 120000;
+      if (D.estado === 'sin-cargar' || D.estado === 'error' || vieja) cargarReales();
+    },
     acciones: {
+      cargarReales: function () { cargarReales(); },
       recargar: function () { FV.cargarDatos().then(function () { FV.repintar('#titulo'); }); },
       elegir: function (b) { FV.ir('partidos', { elegido: b.dataset.id }); },
       otro: function () { FV.volver(); },
@@ -76,6 +138,8 @@
       }
     }
   };
+
+  var iniciando = false;
 
   /* ---------- P09 Entorno y canales ---------- */
   FV.pantallas.entorno = {
@@ -105,18 +169,27 @@
       },
       iniciar: function (formulario) {
         if (!FV.validar(formulario)) return;
+        if (iniciando) return;                          // evita un doble toque mientras se conecta
         var s = FV.sesion;
         if (!s.ajustado) aplicarEntorno(s.entorno);     // si el usuario ajustó a mano, se respeta
         FV.guardarPrefs();
-        P.iniciar(s.partidoId);
-        FV.sim.actualizar();
-        if (P.e.min > 0) {
-          FV.ir('aldia', {}, { raiz: true });
-        } else {
-          FV.ir('partido', {}, { raiz: true });
-          FV.vibrar('confirmacion', 'movil');
-          FV.avisar('Seguimiento iniciado.');
-        }
+        iniciando = true;
+        var promesa = P.iniciar(s.partidoId);
+        if (P.e.p.real) FV.avisar('Conectando con el partido…');
+        /* En un partido real se espera a la primera respuesta: así el marcador, el minuto y el resumen ya son los reales. */
+        promesa.then(function () {
+          iniciando = false;
+          var e = P.e;
+          if (!e || e.finalizado) return;               // partido ya terminado: se queda en «Final del partido»
+          FV.sim.actualizar();
+          if (e.min > 0 && !e.sinEmpezar) {
+            FV.ir('aldia', {}, { raiz: true });
+          } else {
+            FV.ir('partido', {}, { raiz: true });
+            FV.vibrar('confirmacion', 'movil');
+            FV.avisar(e.sinEmpezar ? 'Seguimiento iniciado. El partido empieza a las ' + e.p.hora + '; te avisaré.' : 'Seguimiento iniciado.');
+          }
+        });
       }
     }
   };
@@ -190,6 +263,13 @@
       : ui.estado(false, 'Sin actualizar desde el minuto ' + e.sinActualizarDesde + '. El aviso está al final de la pantalla.');
   }
 
+  /* Minuto visible. Un partido real puede estar todavía sin empezar. */
+  function textoMinuto() {
+    var e = P.e;
+    if (e.sinEmpezar) return 'Empieza a las ' + e.p.hora;
+    return e.enDescanso ? 'Descanso' : 'Minuto ' + e.minMostrado;
+  }
+
   function textoUltimo() {
     var u = P.e.ultimo;
     return u ? 'Último evento, minuto ' + u.min + ': ' + u.texto : 'Último evento: aún no hay ninguno.';
@@ -203,7 +283,7 @@
     if (FV.actual() === 'aldia' && el('marcador')) el('marcador').textContent = P.marcadorTexto(e.marcadorMostrado);
     if (FV.actual() !== 'partido') return;
     el('marcador').textContent = P.marcadorTexto(e.marcadorMostrado);
-    el('minuto').textContent = e.enDescanso ? 'Descanso' : 'Minuto ' + e.minMostrado;
+    el('minuto').textContent = textoMinuto();
     el('datos').innerHTML = textoDatos();
     el('ultimo').textContent = textoUltimo();
     el('beta').hidden = !FV.sesion.soloMovil;
@@ -284,7 +364,7 @@
       var s = FV.sesion;
       /* Marcador y minuto van juntos en un «tablero»: es lo primero que busca quien mira la pantalla. */
       return '<div class="tablero"><p class="marcador" id="marcador">' + P.marcadorTexto(e.marcadorMostrado) + '</p>' +
-        '<p class="minuto" id="minuto">' + (e.enDescanso ? 'Descanso' : 'Minuto ' + e.minMostrado) + '</p></div>' +
+        '<p class="minuto" id="minuto">' + textoMinuto() + '</p></div>' +
         '<h2 class="solo-lector">Controles rápidos</h2>' +
         ui.boton('Repetir último evento', 'repetir', 'principal grande') +
         '<div class="fila">' +
@@ -305,6 +385,7 @@
         '<p id="datos">' + textoDatos() + '</p>' +
         '<p id="pausas" class="estado"' + (textoPausas() ? '' : ' hidden') + '><span aria-hidden="true">⏸</span> <span id="pausas-texto">' + textoPausas() + '</span></p>' +
         '<p id="beta" class="bloque"' + (s.soloMovil ? '' : ' hidden') + '>Beta: solo móvil. Función en desarrollo, sin posición del balón.</p>' +
+        (e.p.real ? '<p class="nota">Partido real · ' + FV.escapar(e.p.ligaNombre) + ' · datos de ESPN.</p>' : '<p class="nota">Partido de ejemplo (simulado).</p>') +
         '<h2 class="solo-lector">Más opciones</h2>' +
         ui.boton('Ajustes del partido', 'ajustes') +
         /* «Finalizar sesión» va sola, la última y separada: antes estaba pegada a otro botón

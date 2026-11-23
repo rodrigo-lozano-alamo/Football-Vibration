@@ -5,6 +5,10 @@
 > - `js/traza.js`: **registro automático de la prueba**. Se activa con `?prueba=U1` en la dirección o desde «Herramientas de prueba → Prueba de usabilidad». Mide la puesta en marcha, errores de validación, «Volver», reintentos, aciertos de la práctica por patrón y tiempos de reacción. Se descarga en JSON y se importa en el panel.
 > - Cuestionario inicial (P02): el botón «Siguiente» va justo debajo de las opciones (feedback de la P2).
 > - La guía de la evaluación está en `../Docuementacion/Memoria_Practica_3.md`.
+> - **Partidos reales** (`js/directo.js`): «Elegir partido» muestra los partidos de hoy de LaLiga, Hypermotion, Copa, competiciones UEFA, Premier, Serie A, Bundesliga, Ligue 1 y Liga Portugal, con la API pública de ESPN (sin clave). Cada jugada (gol, córner, falta, penalti, gol anulado, tarjetas, disparos, cambios) se traduce al español y vibra igual que en los partidos de ejemplo. Si la API no responde dos veces seguidas, salta el aviso real de «Sin conexión». Los partidos de ejemplo se mantienen para practicar y para las pruebas de usabilidad.
+> - **Sonido de los eventos** (Vibración y narración): pitidos con el ritmo de cada patrón, para iPhone (no vibra desde la web) o para quien nota poco la vibración.
+> - **App Android**: `js/nativo.js` conecta con el plugin nativo de la APK (vibración con intensidad real, voz nativa, pantalla encendida). Ver `../app-android/README.md`.
+> - Texto «Muy grande» con zoom al 200 %: sin desplazamiento horizontal en ninguna pantalla y con menos palabras partidas.
 
 App móvil accesible para seguir partidos de fútbol con un accesorio háptico, patrones de vibración y audiodescripción. Este prototipo es una **web móvil** en HTML, CSS y JavaScript, sin instalación ni dependencias.
 

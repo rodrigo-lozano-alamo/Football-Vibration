@@ -42,6 +42,13 @@
      Explica el resultado y qué revisar en el teléfono si no se nota. */
   function diagnosticar() {
     var salida = el('sim-diagnostico');
+    if (FV.nativo && FV.nativo.disponible) {
+      FV.nativo.vibrar([800, 200, 800], 255).then(function (r) {
+        salida.textContent = 'App Android: vibración nativa enviada (dos pulsos largos, intensidad máxima). ' +
+          (r && r.intensidad ? 'Este móvil permite regular la intensidad.' : 'Este móvil NO permite regular la intensidad: solo cambia la duración.');
+      }, function () { salida.textContent = 'La vibración nativa ha fallado. Revisa que el móvil no esté en silencio o en «No molestar».'; });
+      return;
+    }
     if (!FV.vibracionDisponible) {
       salida.textContent = 'Este navegador no tiene vibración (pasa en iPhone y en ordenador). ' +
         'Activa «Sonido de los patrones» para oír el ritmo de cada patrón.';

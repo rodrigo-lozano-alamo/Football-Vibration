@@ -12,6 +12,7 @@ window.FV = window.FV || {};
     vozApp: true,                 // la app lee sus mensajes en voz alta (D-09)
     intensidad: 3,                // 1 a 5 (la usa el accesorio; el móvil no puede regularla)
     reforzado: false,             // pulsos x1,5 (D-03)
+    sonido: false,                // pitidos con el ritmo de cada patrón (P3; útil en iPhone, que no vibra)
     volumen: 3,                   // 1 a 5
     narracion: 'normal',          // 'minima' | 'normal' | 'detallada'
     emparejado: null,             // nombre del accesorio emparejado

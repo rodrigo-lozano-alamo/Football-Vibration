@@ -17,7 +17,43 @@
   FV.EVENTOS_DEPORTIVOS = ['gol', 'golAnulado', 'falta', 'corner', 'penalti'];
 
   /* Comprobación de compatibilidad: en iOS (Safari) navigator.vibrate no existe. */
-  FV.vibracionDisponible = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  FV.vibracionDisponible = (FV.nativo && FV.nativo.disponible) ||
+    (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function');
+
+  /* ---------- Sonido de los eventos (opción del usuario, P3) ----------
+     Pitidos con el MISMO ritmo que la vibración. Sirve en iPhone (la web no puede vibrar), a quien nota poco
+     la vibración y como refuerzo en casa. En el estadio no se recomienda: el ruido lo tapa (P1, contexto de uso).
+     El navegador solo deja crear el audio después de un toque del usuario: se prepara en el primer toque. */
+  var audio = null;
+  function prepararAudio() {
+    if (!audio) {
+      var Contexto = window.AudioContext || window.webkitAudioContext;
+      if (Contexto) { try { audio = new Contexto(); } catch (e) { audio = null; } }
+    }
+    if (audio && audio.state === 'suspended') audio.resume();
+  }
+  document.addEventListener('click', function () { if (FV.prefs.sonido) prepararAudio(); }, true);
+
+  FV.sonarPatron = function (ms) {
+    prepararAudio();
+    if (!audio) return false;
+    var t = audio.currentTime + 0.02;
+    ms.forEach(function (duracion, i) {
+      if (i % 2 === 0) {
+        var oscilador = audio.createOscillator();
+        var volumen = audio.createGain();
+        oscilador.type = 'triangle';
+        oscilador.frequency.value = 440;
+        volumen.gain.value = 0.15 + 0.1 * (FV.prefs.volumen || 3);
+        oscilador.connect(volumen);
+        volumen.connect(audio.destination);
+        oscilador.start(t);
+        oscilador.stop(t + duracion / 1000);
+      }
+      t += duracion / 1000;
+    });
+    return true;
+  };
 
   /* «Pulsos reforzados»: los pulsos (posiciones pares) duran x1,5; las pausas no cambian.
      Sirve a quien tiene menos sensibilidad táctil, como Manuel. */
@@ -50,7 +86,14 @@
 
     var ms = FV.patronMs(clave);
     var nota = null;
-    if (FV.vibracionDisponible) {
+    if (FV.nativo && FV.nativo.disponible) {
+      /* App Android: vibración nativa con intensidad real. Los eventos usan la intensidad elegida por el usuario
+         (en el producto final la aplicaría el accesorio); los toques de confirmación van suaves. */
+      var amplitud = patron.deportivo || clave === 'prueba' ? FV.nativo.amplitud(FV.prefs.intensidad) : 120;
+      if (clave === 'tecnico') amplitud = 255;
+      FV.nativo.vibrar(ms, amplitud).catch(function () { FV.sim.registrar(origen, patron.nombre, ms, 'la vibración nativa ha fallado'); });
+      nota = 'nativa, intensidad ' + amplitud + '/255';
+    } else if (FV.vibracionDisponible) {
       /* navigator.vibrate devuelve false cuando el navegador rechaza la vibración
          (página sin ningún toque previo, dentro de un marco ajeno o en segundo plano).
          Se anota en el registro para poder diagnosticarlo desde el propio móvil. */
@@ -58,8 +101,11 @@
       try { aceptada = navigator.vibrate(ms); } catch (e) { aceptada = false; }
       if (!aceptada) nota = 'el navegador ha rechazado la vibración';
     }
+    // Sonido de los eventos (opción del usuario). Los toques de confirmación no suenan, para no molestar.
+    var conSonido = FV.prefs.sonido && clave !== 'confirmacion' && FV.sonarPatron(ms);
+    if (conSonido) nota = (nota ? nota + ', ' : '') + 'con sonido';
     FV.sim.registrar(origen, patron.nombre, ms, nota);
-    FV.sim.sonar(ms);   // apoyo sonoro opcional de las herramientas de prueba
+    if (!conSonido) FV.sim.sonar(ms);   // apoyo sonoro opcional de las herramientas de prueba
     return true;
   };
 })(window.FV);

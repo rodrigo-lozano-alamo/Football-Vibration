@@ -6,23 +6,37 @@
 (function (FV) {
   'use strict';
 
-  FV.vozDisponible = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  var vozWeb = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  /* En la app Android se usa la voz nativa (TextToSpeech); en el navegador, la del navegador. */
+  FV.vozDisponible = vozWeb || !!(FV.nativo && FV.nativo.disponible);
 
   function el(id) { return document.getElementById(id); }
 
   /* Dice un texto con la voz del navegador. */
   FV.hablar = function (texto, alTerminar) {
-    if (!FV.vozDisponible) { if (alTerminar) alTerminar(); return; }
+    if (FV.nativo && FV.nativo.disponible) {
+      var hecho = false;
+      var fin = function () { if (!hecho) { hecho = true; if (alTerminar) alTerminar(); } };
+      // Si la voz nativa falla (sin motor de voz instalado), se intenta con la del navegador.
+      FV.nativo.hablar(texto, FV.prefs.volumen / 5).then(fin, function () { hablarWeb(texto, fin); });
+      return;
+    }
+    hablarWeb(texto, alTerminar);
+  };
+
+  function hablarWeb(texto, alTerminar) {
+    if (!vozWeb) { if (alTerminar) alTerminar(); return; }
     var frase = new SpeechSynthesisUtterance(texto);
     frase.lang = 'es-ES';
     frase.volume = FV.prefs.volumen / 5;
     // onerror también cuenta como final: si el navegador no tiene voces, la lectura no se queda colgada.
     if (alTerminar) { frase.onend = alTerminar; frase.onerror = alTerminar; }
     window.speechSynthesis.speak(frase);
-  };
+  }
 
   FV.callar = function () {
-    if (FV.vozDisponible) window.speechSynthesis.cancel();
+    if (FV.nativo && FV.nativo.disponible) FV.nativo.callar();
+    if (vozWeb) window.speechSynthesis.cancel();
   };
 
   /* Confirmación de la interfaz: texto visible + región aria-live="polite".

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Panel de evaluación de usabilidad (Práctica 3).
+     Lo usa el MODERADOR en su propio dispositivo mientras el participante usa el prototipo en el suyo.
+     No forma parte del producto. Los datos se guardan solo en este navegador (localStorage)
+     y se pueden exportar e importar en JSON para juntar los de todo el equipo. -->
+<html lang="es" data-tema="estandar" data-texto="normal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel de evaluación · Football Vibration</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/estilos.css">
+  <link rel="stylesheet" href="css/evaluacion.css">
+</head>
+<body class="panel">
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  <header class="panel-cabecera">
+    <p class="panel-marca">Football Vibration · Práctica 3</p>
+    <h1>Panel de evaluación de usabilidad</h1>
+    <p>Herramienta del moderador. Los datos se guardan solo en este navegador. Usa códigos (U1, E1…), nunca nombres.</p>
+    <div class="panel-tema">
+      <button type="button" class="btn" id="btn-tema" aria-pressed="false">Alto contraste</button>
+      <a class="btn" href="./">Abrir el prototipo</a>
+    </div>
+  </header>
+
+  <!-- Navegación por secciones: cada enlace muestra una sección. aria-current marca la activa. -->
+  <nav class="panel-nav" aria-label="Secciones del panel">
+    <ul>
+      <li><a href="#participantes">1. Participantes</a></li>
+      <li><a href="#tareas">2. Tareas</a></li>
+      <li><a href="#cuestionario">3. Cuestionario</a></li>
+      <li><a href="#heuristica">4. Evaluación heurística</a></li>
+      <li><a href="#resultados">5. Resultados</a></li>
+      <li><a href="#datos">6. Datos</a></li>
+    </ul>
+  </nav>
+
+  <main id="contenido" tabindex="-1">
+    <section id="participantes" class="seccion" aria-labelledby="t-participantes"></section>
+    <section id="tareas" class="seccion" aria-labelledby="t-tareas" hidden></section>
+    <section id="cuestionario" class="seccion" aria-labelledby="t-cuestionario" hidden></section>
+    <section id="heuristica" class="seccion" aria-labelledby="t-heuristica" hidden></section>
+    <section id="resultados" class="seccion" aria-labelledby="t-resultados" hidden></section>
+    <section id="datos" class="seccion" aria-labelledby="t-datos" hidden></section>
+  </main>
+
+  <!-- Confirmaciones: se leen sin interrumpir. -->
+  <div id="panel-avisos" class="avisos panel-avisos" role="status" aria-live="polite"></div>
+
+  <script src="js/evaluacion.js"></script>
+</body>
+</html>

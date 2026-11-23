@@ -101,11 +101,28 @@
       '<div class="sim-botones">' +
         boton('Pausar partido', 'pausa') + boton('Saltar al siguiente evento', 'saltar') +
       '</div>' +
+      /* Práctica 3: registro automático de la sesión de prueba con usuarios. */
+      '<h3>Prueba de usabilidad (registro automático)</h3>' +
+      '<p>Graba pantallas, toques, errores y respuestas de la práctica. Sin datos personales: usa solo un código.</p>' +
+      '<label for="sim-participante">Código del participante (por ejemplo, U1)</label>' +
+      '<input id="sim-participante" class="sim-campo-texto" maxlength="12" autocomplete="off">' +
+      '<div class="sim-botones">' +
+        boton('Empezar registro', 'prueba-empezar') + boton('Parar registro', 'prueba-parar') +
+        boton('Marcar inicio de tarea', 'prueba-inicio') + boton('Marcar fin de tarea', 'prueba-fin') +
+      '</div>' +
+      '<p id="sim-prueba-estado" role="status"></p>' +
+      '<div class="sim-botones">' +
+        boton('Ver resumen', 'prueba-resumen') + boton('Descargar registro (JSON)', 'prueba-descargar') +
+        boton('Copiar registro', 'prueba-copiar') + boton('Borrar registro de la prueba', 'prueba-borrar') +
+      '</div>' +
+      '<pre id="sim-prueba-resumen" class="sim-registro" tabindex="0" hidden></pre>' +
       '<h3 id="sim-registro-titulo">Registro de patrones</h3>' +
       /* role="log" con aria-live="off": es un registro para quien prueba; si fuera región viva,
          el lector de pantalla lo leería encima de los avisos de la app. */
       '<ol id="sim-registro" class="sim-registro" role="log" aria-live="off" aria-labelledby="sim-registro-titulo" tabindex="0"></ol>' +
       '<div class="sim-botones">' + boton('Borrar registro', 'borrar') + boton('Borrar perfil y reiniciar', 'reiniciar') + '</div>';
+
+    if (FV.traza) { el('sim-participante').value = FV.traza.participante; estadoPrueba(''); }
 
     el('sim-vibra').textContent = FV.vibracionDisponible
       ? 'Este navegador puede vibrar: notarás los patrones en el móvil.'
@@ -127,8 +144,64 @@
     });
   };
 
+  /* ---------- Prueba de usabilidad (P3) ---------- */
+  var tareaMarcada = 0;
+
+  function estadoPrueba(texto) {
+    var T = FV.traza;
+    el('sim-prueba-estado').textContent = (texto ? texto + ' ' : '') +
+      (T.activa ? 'Registro activo' + (T.participante ? ' para ' + T.participante : '') + ': ' + T.entradas.length + ' entradas.'
+        : 'Registro parado (' + T.entradas.length + ' entradas guardadas).');
+  }
+
+  function resumenTexto() {
+    var r = FV.traza.resumen();
+    var lineas = ['Participante: ' + (r.participante || '—'),
+      'Puesta en marcha (primer toque → Partido): ' + (r.puestaEnMarcha === null ? 'no completada' : r.puestaEnMarcha + ' s'),
+      'Errores de validación: ' + r.erroresValidacion, 'Veces que pulsa Volver: ' + r.volver,
+      'Reintentos: ' + r.reintentos, 'Diálogos abiertos: ' + r.dialogos];
+    Object.keys(r.practica).forEach(function (clave) {
+      var p = r.practica[clave];
+      lineas.push('Práctica · ' + FV.PATRONES[clave].nombre + ': ' + p.aciertos + ' de ' + p.intentos +
+        (p.confundidoCon.length ? ' (confundido con ' + p.confundidoCon.map(function (c) { return FV.PATRONES[c].nombre; }).join(', ') + ')' : ''));
+    });
+    Object.keys(r.tareas).forEach(function (n) {
+      lineas.push('Tarea marcada ' + n + ': ' + (r.tareas[n].segundos === null ? 'sin marca de fin' : r.tareas[n].segundos + ' s'));
+    });
+    r.reacciones.forEach(function (x) {
+      lineas.push('Reacción: ' + FV.PATRONES[x.evento].nombre + ' → ' + x.control + ' en ' + x.segundos + ' s');
+    });
+    return lineas.join('\n');
+  }
+
+  function pulsarPrueba(accion) {
+    var T = FV.traza;
+    if (accion === 'prueba-empezar') {
+      var codigo = el('sim-participante').value.trim().replace(/[^A-Za-z0-9_-]/g, '');
+      T.empezar(codigo); tareaMarcada = 0; estadoPrueba('Registro empezado.');
+    } else if (accion === 'prueba-parar') { T.parar(); estadoPrueba('Registro parado.'); }
+    else if (accion === 'prueba-inicio') { tareaMarcada += 1; T.marcar('Inicio de tarea ' + tareaMarcada); estadoPrueba('Inicio de tarea ' + tareaMarcada + ' marcado.'); }
+    else if (accion === 'prueba-fin') { T.marcar('Fin de tarea ' + tareaMarcada); estadoPrueba('Fin de tarea ' + tareaMarcada + ' marcado.'); }
+    else if (accion === 'prueba-resumen') {
+      var pre = el('sim-prueba-resumen');
+      pre.textContent = resumenTexto(); pre.hidden = false; estadoPrueba('');
+    } else if (accion === 'prueba-descargar') {
+      var enlace = document.createElement('a');
+      enlace.href = URL.createObjectURL(new Blob([T.exportar()], { type: 'application/json' }));
+      enlace.download = 'traza-' + (T.participante || 'sin-codigo') + '.json';
+      document.body.appendChild(enlace); enlace.click(); enlace.remove();
+      estadoPrueba('Registro descargado.');
+    } else if (accion === 'prueba-copiar') {
+      if (navigator.clipboard) navigator.clipboard.writeText(T.exportar()).then(function () { estadoPrueba('Registro copiado.'); }, function () { estadoPrueba('No se ha podido copiar: usa Descargar.'); });
+      else estadoPrueba('Este navegador no permite copiar: usa Descargar.');
+    } else if (accion === 'prueba-borrar') {
+      if (window.confirm('¿Borrar el registro de la prueba? No se puede deshacer.')) { T.borrar(); el('sim-prueba-resumen').hidden = true; estadoPrueba('Registro borrado.'); }
+    }
+  }
+
   function pulsar(accion, b) {
     var P = FV.partido;
+    if (accion.indexOf('prueba-') === 0) { pulsarPrueba(accion); return; }
     if (accion === 'diagnostico') { diagnosticar(); return; }
     if (accion === 'sonido') {
       S.sonido = b.getAttribute('aria-pressed') !== 'true';

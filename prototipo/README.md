@@ -1,4 +1,10 @@
-# Football Vibration — prototipo funcional (Práctica 2 de IPO)
+# Football Vibration — prototipo funcional (versión 3 · Práctica 3 de IPO)
+
+> **Novedades de la Práctica 3**
+> - `evaluacion.html`: **panel del moderador** para la evaluación de usabilidad (participantes, cronómetro de tareas, cuestionario SUS + 15 preguntas, evaluación heurística de expertos, resultados con tablas y gráficos, exportación a Markdown/CSV/JSON).
+> - `js/traza.js`: **registro automático de la prueba**. Se activa con `?prueba=U1` en la dirección o desde «Herramientas de prueba → Prueba de usabilidad». Mide la puesta en marcha, errores de validación, «Volver», reintentos, aciertos de la práctica por patrón y tiempos de reacción. Se descarga en JSON y se importa en el panel.
+> - Cuestionario inicial (P02): el botón «Siguiente» va justo debajo de las opciones (feedback de la P2).
+> - La guía de la evaluación está en `../Docuementacion/Memoria_Practica_3.md`.
 
 App móvil accesible para seguir partidos de fútbol con un accesorio háptico, patrones de vibración y audiodescripción. Este prototipo es una **web móvil** en HTML, CSS y JavaScript, sin instalación ni dependencias.
 
@@ -91,7 +97,7 @@ node -e "const fs=require('fs');fs.writeFileSync('js/datos-respaldo.js','window.
 ## Iteraciones
 
 - `../prototipo-iteracion1/` conserva el primer prototipo, tal como se evaluó.
-- Esta carpeta contiene la Iteración 2.
+- Esta carpeta contiene la Iteración 3 (Iteración 2 + cambios de la Práctica 3).
 
 ## Abrirlo desde fuera con un túnel (puerto 8080)
 

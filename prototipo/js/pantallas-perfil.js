@@ -60,7 +60,9 @@
       return '<div class="pasos" aria-hidden="true">' + pasos + '</div>' +
         '<form data-form="siguiente" novalidate>' +
         ui.grupo({ nombre: q.campo, etiquetadoPor: 'titulo', opciones: q.opciones, valor: borrador[q.campo], obligatorio: true, cambio: 'anotar' }) +
-        '<div class="acciones"><button type="submit" class="btn principal">' + (p.paso < 3 ? 'Siguiente' : 'Ver mi perfil') + '</button></div>' +
+        /* «cerca»: el botón va justo debajo de las opciones y no al fondo de la pantalla.
+           Así se alcanza con el pulgar usando el móvil con una mano (feedback de la P2, Iteración 3). */
+        '<div class="acciones cerca"><button type="submit" class="btn principal">' + (p.paso < 3 ? 'Siguiente' : 'Ver mi perfil') + '</button></div>' +
         '</form>';
     },
     acciones: {

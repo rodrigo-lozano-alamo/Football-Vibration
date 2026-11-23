@@ -302,6 +302,8 @@
         var acierto = b.dataset.clave === correcta;
         practica.respuesta = b.dataset.clave;
         if (!acierto) practica.fallos.push(correcta);
+        // Registro de la prueba de usabilidad (P3): aciertos por patrón, para el criterio del 95 %.
+        if (FV.traza) FV.traza.anotar('practica', { correcta: correcta, elegida: b.dataset.clave, acierto: acierto });
         // Corrección con texto e icono; recibe el foco para que el lector la lea.
         var p = document.getElementById('correccion');
         p.innerHTML = acierto

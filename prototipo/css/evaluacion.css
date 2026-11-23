@@ -1,0 +1,75 @@
+/* Panel de evaluación (Práctica 3). Reutiliza los temas, la tipografía y los botones de estilos.css. */
+.panel { max-width: 64rem; margin: 0 auto; padding: 1rem; }
+@media (min-width: 60rem) { body.panel { background: var(--fondo); } }
+.panel-cabecera { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+.panel-marca { font-weight: 700; color: var(--primario); }
+[data-tema="contraste"] .panel-marca { color: var(--texto); }
+.panel-tema { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.panel-tema .btn { width: auto; flex: 1 1 12rem; font-size: 1.0625rem; min-height: 3rem; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.panel-tema [aria-pressed="true"]::before { content: "✓ "; }
+
+.panel-nav ul { list-style: none; margin: 0 0 1.25rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.panel-nav a { display: flex; align-items: center; min-height: 3rem; padding: 0.5rem 0.875rem; border: var(--grosor) solid var(--borde); border-radius: 999px; color: var(--texto); background: var(--superficie); font-weight: 700; text-decoration: none; }
+/* La sección activa se marca con relleno y con subrayado grueso: no solo con color. */
+.panel-nav a[aria-current="page"] { background: var(--primario); color: var(--sobre-primario); border-color: var(--primario); text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 0.15em; }
+
+.seccion { display: flex; flex-direction: column; gap: 1rem; }
+.seccion h2 { font-size: 1.5rem; }
+.seccion h2:focus { outline: var(--grosor) dashed var(--foco); outline-offset: 4px; }
+.seccion h4 { margin: 0.5rem 0 0.25rem; }
+.tarjeta { background: var(--superficie); border: var(--grosor) solid var(--borde-suave); border-radius: 1rem; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.tarjeta summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; }
+.cita { font-style: italic; border-left: 0.375rem solid var(--borde); padding-left: 0.75rem; }
+.rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem 1rem; }
+.rejilla > div { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.rejilla .ancho { grid-column: 1 / -1; }
+
+label { font-weight: 700; }
+input:not([type="radio"]):not([type="checkbox"]):not([type="file"]), select, textarea {
+  font: inherit; color: var(--texto); background: var(--fondo);
+  border: var(--grosor) solid var(--borde); border-radius: 0.625rem;
+  min-height: 3rem; padding: 0.5rem 0.75rem; width: 100%;
+}
+textarea { resize: vertical; }
+input[type="file"] { font: inherit; min-height: 3rem; }
+[aria-invalid="true"] { border-style: dashed !important; }
+.casilla { display: flex; gap: 0.75rem; align-items: center; min-height: 3rem; font-weight: 400; }
+.casilla input { width: 1.5rem; height: 1.5rem; flex: none; }
+.tarjeta .btn, .seccion > .btn { font-size: 1.125rem; }
+.btn-pequeno { min-height: 2.75rem; width: auto; font-size: 1rem; padding: 0.25rem 0.75rem; box-shadow: none; }
+.separado-rojo { border-color: var(--error); color: var(--error); }
+.lista-simple { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.lista-simple li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; justify-content: space-between; }
+
+/* Cronómetro: cifras grandes y con ancho fijo para que no bailen. */
+.cronometro { display: flex; flex-direction: column; gap: 0.5rem; }
+.crono-tiempo { font-size: 3rem; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
+.ajuste input { flex: 1 1 4rem; text-align: center; font-weight: 700; }
+
+/* Escala Likert: cinco opciones en fila si caben; si no, en columna. */
+.likert { border-top: var(--grosor) solid var(--borde-suave); padding-top: 0.75rem; }
+.likert legend { font-size: 1.0625rem; }
+.likert-opciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.likert-opciones .opcion { flex: 1 1 9rem; min-height: 3rem; font-size: 1rem; }
+
+/* Tablas: desplazamiento horizontal dentro de su caja, nunca de la página. */
+.tabla-scroll { overflow-x: auto; border: var(--grosor) solid var(--borde-suave); border-radius: 0.75rem; }
+table { border-collapse: collapse; width: 100%; font-size: 1rem; }
+th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--borde-suave); }
+thead th { background: var(--tinte); }
+.cifra { font-size: 1.25rem; }
+
+/* Gráficos: una sola serie con el color primario; rejilla y ejes recesivos; texto con el color del texto. */
+.grafico { margin: 0; background: var(--superficie); border: var(--grosor) solid var(--borde-suave); border-radius: 0.75rem; padding: 0.75rem; }
+.grafico figcaption { font-weight: 700; margin-bottom: 0.5rem; }
+.grafico svg { width: 100%; height: auto; display: block; }
+.g-relleno { fill: var(--primario); }
+.g-barra:hover .g-relleno { opacity: 0.8; }
+.g-rejilla { stroke: var(--borde-suave); stroke-width: 1; }
+.g-eje { stroke: var(--texto); stroke-width: 1.5; }
+.g-ref { stroke: var(--texto); stroke-width: 2; stroke-dasharray: 6 4; }
+.g-texto { fill: var(--texto); font-size: 13px; font-family: inherit; }
+.g-ref-texto { font-weight: 700; }
+
+.panel-avisos { position: sticky; bottom: 0.5rem; margin-top: 1rem; }
+.panel-avisos:empty { display: none; }

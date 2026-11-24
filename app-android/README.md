@@ -8,6 +8,7 @@ La APK envuelve el prototipo web (`../prototipo`) con **Capacitor 8** y le añad
 | Voz | `speechSynthesis` del navegador | Voz nativa de Android (`TextToSpeech`) en español, con el volumen de la app |
 | Pantalla | Se puede apagar durante el partido | Se mantiene encendida mientras hay un partido en seguimiento |
 | Partidos reales | API pública de ESPN | La misma |
+| Bluetooth del accesorio | Web Bluetooth: ventana de Chrome con los dispositivos cercanos | Plugin `@capacitor-community/bluetooth-le`: ventana nativa en español con los dispositivos cercanos, permisos, «Activar Bluetooth», conexión directa al de siempre y aviso de desconexión |
 | Lector de pantalla | TalkBack sobre Chrome | TalkBack sobre la app (mismo HTML accesible) |
 
 El código web es **el mismo**: `prototipo/js/nativo.js` detecta si está dentro de la APK y, si no, no hace nada.
@@ -51,6 +52,7 @@ app-android/
 La APK compila, pero aquí no había móvil ni emulador, así que **no se ha ejecutado todavía**. Hay que comprobar:
 
 - Que los cinco patrones se notan y se distinguen, y que «Intensidad» cambia la fuerza (en «Herramientas de prueba → Probar vibración del móvil» la app dice si el móvil permite regular la intensidad).
+- Bluetooth: que «Buscar dispositivos cercanos» muestra los dispositivos reales (la primera vez Android pide «Dispositivos cercanos»), que conecta con un reloj o pulsera Bluetooth, que muestra su batería si la ofrece y que, al apagarlo, la app avisa de la desconexión.
 - Que la voz habla en español y que «Pausar narración» la corta al momento.
 - Que TalkBack lee las pantallas igual que en Chrome.
 - Que la pantalla no se apaga durante un partido y sí al finalizar la sesión.
@@ -59,5 +61,5 @@ La APK compila, pero aquí no había móvil ni emulador, así que **no se ha eje
 
 - Es una APK de **depuración**. Para publicarla haría falta firmarla (`assembleRelease` con un almacén de claves).
 - Si se bloquea el móvil o se cambia de app, Android puede pausar la app: un producto real necesitaría un servicio en primer plano.
-- La API de ESPN no es oficial: puede cambiar sin aviso. Si falla, la app lo dice y siguen disponibles los partidos de ejemplo.
+- La API de ESPN no es oficial: puede cambiar sin aviso. Si falla, la app lo dice y ofrece «Volver a buscar».
 - iPhone: Apple no permite instalar APK. Con Capacitor se podría generar la app de iOS desde el mismo código, pero hace falta un Mac con Xcode.

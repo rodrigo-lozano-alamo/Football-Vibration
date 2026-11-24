@@ -36,7 +36,7 @@
     var m = p.marcadorInicial[0] + ' a ' + p.marcadorInicial[1];
     if (p.estado === 'in') return 'En juego, minuto ' + p.minutoInicial + ', van ' + m;
     if (p.estado === 'post') return 'Terminado: ' + m;
-    return 'Hoy a las ' + p.hora + '. Aún no ha empezado';
+    return 'Hoy a las ' + p.hora + ', aún no ha empezado';
   }
 
   function botonReal(p) {
@@ -86,10 +86,6 @@
     titulo: function (p) { return p.elegido ? 'Confirmar partido' : 'Elegir partido'; },
     volver: true,
     html: function (p) {
-      if (!FV.datos) {
-        return '<p>' + ui.estado(false, 'No puedo cargar los partidos. Comprueba tu conexión.') + '</p>' +
-          '<div class="acciones">' + ui.boton('Reintentar', 'recargar', 'principal') + '</div>';
-      }
       if (p.elegido) {
         // Confirmación de equipos y hora antes de seguir (T4).
         var partido = P.buscar(p.elegido);
@@ -107,14 +103,7 @@
       /* P3: primero los partidos REALES de hoy (API de ESPN); debajo, los de ejemplo, que se mantienen
          para practicar y para las pruebas de usabilidad (siempre tienen eventos, a cualquier hora). */
       return '<h2>Partidos reales de hoy</h2>' +
-        '<div id="reales">' + htmlReales() + '</div>' +
-        '<h2>Partidos de ejemplo</h2>' +
-        '<p class="nota">Simulados, para practicar: tienen goles, faltas y cortes de conexión a cualquier hora.</p>' +
-        '<div class="pila">' + FV.datos.partidos.map(function (partido) {
-        var estado = partido.minutoInicial ? 'En juego, minuto ' + partido.minutoInicial : 'Hoy a las ' + partido.hora + '. Aún no ha empezado';
-        return ui.boton(partido.local + ' contra ' + partido.visitante + '<small>Ejemplo · ' + estado + '</small>',
-          'elegir', 'grande', 'data-id="' + partido.id + '"');
-      }).join('') + '</div>';
+        '<div id="reales">' + htmlReales() + '</div>';
     },
     /* Los partidos reales se piden al entrar (y de nuevo si la lista tiene más de 2 minutos). */
     alEntrar: function (p) {
@@ -125,7 +114,6 @@
     },
     acciones: {
       cargarReales: function () { cargarReales(); },
-      recargar: function () { FV.cargarDatos().then(function () { FV.repintar('#titulo'); }); },
       elegir: function (b) { FV.ir('partidos', { elegido: b.dataset.id }); },
       otro: function () { FV.volver(); },
       confirmar: function (formulario, p) {
@@ -350,6 +338,7 @@
     P.detener();
     FV.cerrarAviso();
     FV.limpiarSubtitulo();
+    FV.bt.desconectar();
     FV.nuevaSesion();          // el accesorio queda desconectado; el emparejamiento y los ajustes se conservan
     FV.sim.actualizar();
     FV.ir('cierre', {}, { raiz: true });
@@ -385,7 +374,7 @@
         '<p id="datos">' + textoDatos() + '</p>' +
         '<p id="pausas" class="estado"' + (textoPausas() ? '' : ' hidden') + '><span aria-hidden="true">⏸</span> <span id="pausas-texto">' + textoPausas() + '</span></p>' +
         '<p id="beta" class="bloque"' + (s.soloMovil ? '' : ' hidden') + '>Beta: solo móvil. Función en desarrollo, sin posición del balón.</p>' +
-        (e.p.real ? '<p class="nota">Partido real · ' + FV.escapar(e.p.ligaNombre) + ' · datos de ESPN.</p>' : '<p class="nota">Partido de ejemplo (simulado).</p>') +
+        '<p class="nota">' + FV.escapar(e.p.ligaNombre) + ' · datos en directo de ESPN.</p>' +
         '<h2 class="solo-lector">Más opciones</h2>' +
         ui.boton('Ajustes del partido', 'ajustes') +
         /* «Finalizar sesión» va sola, la última y separada: antes estaba pegada a otro botón

@@ -1,51 +1,31 @@
-/* Motor del partido.
-   - Partido de ejemplo: un temporizador avanza los minutos y reproduce los eventos del JSON.
-   - Partido real (P3): no hay temporizador; directo.js consulta la API cada pocos segundos y entrega
-     cada jugada nueva a P.procesar(), igual que si viniera del JSON. Así el resto de la app no cambia. */
+/* Motor del partido (P3: solo partidos REALES).
+   No hay temporizador: directo.js consulta la API cada pocos segundos y entrega cada jugada nueva
+   a P.procesar(). Esta parte decide qué hacer con cada evento (vibrar, narrar, avisar). */
 (function (FV) {
   'use strict';
 
   var P = FV.partido = { e: null };   // e = estado del partido en curso (null si no hay)
-  var temporizador = null;
 
   function minuscula(texto) { return texto.charAt(0).toLowerCase() + texto.slice(1); }
 
-  P.buscar = function (id) {
-    var ejemplo = FV.datos ? FV.datos.partidos.filter(function (p) { return p.id === id; })[0] : null;
-    return ejemplo || (FV.directo && FV.directo.buscar(id));
-  };
+  P.buscar = function (id) { return FV.directo.buscar(id); };
 
   P.marcadorTexto = function (marcador) {
     var e = P.e;
     return e.p.local + ' ' + marcador[0] + ', ' + e.p.visitante + ' ' + marcador[1];
   };
 
-  /* Hacia dónde ataca el equipo del usuario. En la segunda parte se cambia de campo. */
-  P.textoAtaque = function () {
-    var e = P.e;
-    // En los partidos reales no sabemos hacia qué lado ataca cada equipo: no se dice nada que pueda ser falso.
-    if (e.p.real) return '';
-    var localDerecha = e.parte === 1;
-    var equipo = FV.sesion.equipo;
-    var derecha = equipo === 'visitante' ? !localDerecha : localDerecha;
-    var quien = equipo === 'ninguno' ? 'El ' + e.p.local + ' ataca' : 'Tu equipo ataca';
-    return quien + (e.parte === 2 ? ' ahora' : '') + ' hacia la ' + (derecha ? 'derecha' : 'izquierda') + '.';
-  };
+  /* Hacia qué lado ataca cada equipo: la API no lo indica, así que la app no lo dice
+     (mejor callar que dar una indicación que puede ser falsa). Se deja el gancho por si una fuente futura lo da. */
+  P.textoAtaque = function () { return ''; };
 
-  /* ---------- Ciclo de vida ---------- */
-  /* Devuelve una promesa: en los partidos reales se resuelve cuando ha llegado el primer detalle del partido. */
+  /* ---------- Ciclo de vida ----------
+     Devuelve una promesa que se resuelve cuando ha llegado el primer detalle del partido. */
   P.iniciar = function (id) {
     var p = P.buscar(id);
     var min = p.minutoInicial || 0;
-    var marcador = [0, 0];
-    if (p.real) {
-      p.eventos = [];
-      marcador = p.marcadorInicial.slice();
-    } else {
-      p.eventos.forEach(function (ev) {
-        if (ev.min <= min && ev.marcador) marcador = ev.marcador.slice();
-      });
-    }
+    var marcador = p.marcadorInicial.slice();
+    p.eventos = [];
     P.e = {
       p: p,
       min: min,                       // minuto real del partido
@@ -59,74 +39,22 @@
       ultimo: null,                   // último evento, para «Repetir último evento»
       finalizado: false,
       balon: [50, 50],
-      iBalon: 0,
-      enPausa: false,
-      sinEmpezar: !!(p.real && p.estado === 'pre')
+      sinEmpezar: p.estado === 'pre'
     };
     // App Android: la pantalla no se apaga durante el partido (si se apagara, el sistema podría parar la app).
     if (FV.nativo) FV.nativo.pantallaEncendida(true);
-    if (p.real) return FV.directo.seguir();
-    P.reanudar();
-    return Promise.resolve();
-  };
-
-  P.reanudar = function () {
-    window.clearInterval(temporizador);
-    if (!P.e || P.e.finalizado) return;
-    P.e.enPausa = false;
-    if (P.e.p.real) return;          // los partidos reales no tienen temporizador: avanzan con la API
-    temporizador = window.setInterval(P.tic, FV.datos.segundosPorMinuto * 1000);
-  };
-
-  P.pausar = function () {
-    window.clearInterval(temporizador);
-    if (P.e) P.e.enPausa = true;
+    return FV.directo.seguir();
   };
 
   P.detener = function () {
-    window.clearInterval(temporizador);
     if (FV.directo) FV.directo.detener();
     if (FV.nativo) FV.nativo.pantallaEncendida(false);
     P.e = null;
   };
 
-  /* ---------- Avance de un minuto ---------- */
-  P.tic = function () {
-    var e = P.e;
-    if (!e || e.finalizado) return;
-    e.min += 1;
-
-    // La batería del accesorio baja durante el partido (simulado: 1 % cada 6 minutos).
-    if (FV.sesion.accesorio === 'conectado' && e.min % 6 === 0) P.gastarBateria(1);
-
-    // Posición del balón: una por minuto. Sin internet o en el descanso, el balón no se mueve.
-    if (e.internet && !e.enDescanso) {
-      var posiciones = FV.datos.balon.posiciones;
-      e.balon = posiciones[e.iBalon % posiciones.length];
-      e.iBalon += 1;
-    }
-
-    e.p.eventos.forEach(function (ev) {
-      if (ev.min === e.min) procesar(ev);
-    });
-
-    if (e.internet) {
-      e.minMostrado = e.min;
-      e.marcadorMostrado = e.marcador.slice();
-    }
-    FV.sim.actualizar();
-    FV.alCambiarPartido();
-  };
-
-  /* Salta al minuto anterior al siguiente evento (botón del simulador, para no esperar). */
+  /* Pide el partido ya, sin esperar a la siguiente consulta (botón de las herramientas de prueba). */
   P.saltar = function () {
-    var e = P.e;
-    if (!e || e.finalizado) return;
-    if (e.p.real) { FV.directo.consultarYa(); return; }
-    var siguientes = e.p.eventos.filter(function (ev) { return ev.min > e.min; });
-    if (siguientes.length) e.min = siguientes[0].min - 1;
-    if (e.internet) e.minMostrado = e.min;
-    P.tic();
+    if (P.e && !P.e.finalizado) FV.directo.consultarYa();
   };
 
   /* ---------- Eventos ---------- */
@@ -139,7 +67,7 @@
     if (ev.tipo === 'final') {
       if (!e.internet) P.recuperarInternet();
       e.finalizado = true;
-      window.clearInterval(temporizador);
+      if (FV.directo) FV.directo.detener();
       e.minMostrado = e.min;
       e.marcadorMostrado = e.marcador.slice();
       FV.detenerLectura(true);
@@ -257,8 +185,8 @@
   };
 
   P.reintentar = function () {
-    // Partido real: se vuelve a pedir el partido al momento. Partido de ejemplo: la conexión vuelve con el JSON o con el simulador.
-    if (P.e && P.e.p.real) FV.directo.consultarYa();
+    // Se vuelve a pedir el partido al momento.
+    if (P.e) FV.directo.consultarYa();
     if (P.e && !P.e.internet) FV.avisar('Todavía sin conexión. Sigo intentándolo; te avisaré cuando vuelva.');
   };
 
@@ -284,8 +212,8 @@
      El aviso es proactivo y sale del móvil: el usuario no tiene que abrir «Estado» para enterarse. */
   P.gastarBateria = function (cantidad) {
     var s = FV.sesion;
-    var antes = s.bateria;
-    s.bateria = Math.max(1, s.bateria - cantidad);
+    var antes = s.bateria == null ? 100 : s.bateria;    // batería desconocida: se parte del 100 % (solo para probar el aviso)
+    s.bateria = Math.max(1, antes - cantidad);
     if (antes >= 20 && s.bateria < 20) {
       FV.vibrar('tecnico', 'movil');
       FV.mostrarAviso('Batería del accesorio baja: ' + s.bateria + ' %. Puede apagarse antes de que acabe el partido.',
@@ -298,6 +226,8 @@
     var s = FV.sesion;
     if (s.accesorio !== 'conectado') return;
     s.accesorio = 'desconectado';
+    s.dispositivo = null;
+    FV.bt.desconectar();          // si la desconexión es simulada, se corta también el enlace real
     // El accesorio desconectado no puede avisar: lo hace el móvil.
     FV.vibrar('tecnico', 'movil');
     var enPartido = P.e && !P.e.finalizado;

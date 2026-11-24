@@ -249,24 +249,6 @@
     FV.avisar(guardado ? mensaje : mensaje + ' No he podido guardarlas en este móvil: se perderán al cerrar la app.');
   };
 
-  /* ---------- Datos del partido ----------
-     fetch() no funciona al abrir index.html directamente (file://).
-     En ese caso se usa la copia de js/datos-respaldo.js. */
-  FV.cargarDatos = function () {
-    // Con file:// el navegador bloquea fetch: se va directamente a la copia, sin errores en la consola.
-    if (window.location.protocol === 'file:') {
-      FV.datos = window.FV_DATOS_RESPALDO || null;
-      return Promise.resolve(FV.datos);
-    }
-    return fetch('data/partido-simulado.json')
-      .then(function (respuesta) {
-        if (!respuesta.ok) throw new Error('sin datos');
-        return respuesta.json();
-      })
-      .catch(function () { return window.FV_DATOS_RESPALDO || null; })
-      .then(function (datos) { FV.datos = datos; return datos; });
-  };
-
   /* ---------- Botón «atrás» del móvil o del navegador (Iteración 2) ----------
      Sin esto, el botón «atrás» de Android sacaba al usuario de la app y se perdía el partido.
      Ahora hace lo mismo que «Volver»; en Partido pide confirmación antes de salir. */
@@ -293,8 +275,6 @@
     rearmarAtras();
     window.addEventListener('popstate', alRetroceder);
     FV.sim.iniciar();
-    FV.cargarDatos().then(function () {
-      FV.ir(FV.prefs.perfil ? 'inicio' : 'bienvenida', {}, { raiz: true });
-    });
+    FV.ir(FV.prefs.perfil ? 'inicio' : 'bienvenida', {}, { raiz: true });
   });
 })(window.FV);

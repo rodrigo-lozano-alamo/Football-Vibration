@@ -4,26 +4,75 @@
   var ui = FV.ui;
 
   /* ---------- P05 Conectar accesorio ----------
-     Una sola pantalla con varios estados. La conexión es simulada: no hay Bluetooth real.
-     La palabra «conectado» no aparece hasta que el accesorio lo está de verdad. */
-  var espera = null;
-  var ACCESORIOS = ['Táctil 4F21', 'Táctil 9A03'];
-
-  function estadoConexion(estado, p) {
-    FV.ir('conectar', { estado: estado, volverAlPartido: p.volverAlPartido, elegido: p.elegido }, { reemplazar: true });
+     Bluetooth REAL (P3, js/bluetooth.js): al pulsar «Buscar dispositivos cercanos» se abre la ventana del sistema
+     con los dispositivos que hay alrededor. La palabra «conectado» no aparece hasta que la conexión es real.
+     Estados: buscando (inicio) · conectando · prueba · ayuda · conectado · error · bluetooth · permiso · nosoportado. */
+  function estadoConexion(estado, p, extra) {
+    var params = { estado: estado, volverAlPartido: p.volverAlPartido, elegido: p.elegido };
+    if (extra) Object.keys(extra).forEach(function (k) { params[k] = extra[k]; });
+    FV.ir('conectar', params, { reemplazar: true });
   }
+
+  /* El dispositivo se ha desconectado solo (apagado, lejos o sin batería): avisa el móvil (R9.5.2). */
+  function alDesconectarse() { FV.partido.desconectarAccesorio(); }
 
   function conectar(p) {
     var s = FV.sesion;
     s.accesorio = 'conectado';
     s.soloMovil = false;
-    if (p.elegido) FV.prefs.emparejado = p.elegido;
+    s.dispositivo = p.elegido;
+    FV.prefs.emparejado = p.elegido.nombre;
+    FV.prefs.emparejadoId = p.elegido.id;
     FV.guardarPrefs();
     estadoConexion('conectado', p);
-    // Confirmación en el propio accesorio: el usuario nota que responde.
+    // Confirmación: el usuario nota que responde (en el prototipo vibra el móvil).
     FV.vibrar('confirmacion', 'accesorio');
     FV.sim.actualizar();
   }
+
+  /* Error del Bluetooth → estado de la pantalla con un mensaje sin tecnicismos. */
+  function mostrarFallo(e, p) {
+    var codigo = e && e.codigo || 'fallo';
+    if (codigo === 'apagado') estadoConexion('bluetooth', p);
+    else if (codigo === 'permiso') estadoConexion('permiso', p);
+    else if (codigo === 'nosoportado') estadoConexion('nosoportado', p);
+    else estadoConexion('error', p, { motivo: codigo });
+  }
+
+  /* Conecta con el dispositivo elegido. «primeraVez»: hay que confirmar la vibración de prueba (T2). */
+  function conectarCon(dispositivo, p, primeraVez) {
+    p.elegido = dispositivo;
+    estadoConexion('conectando', p);
+    FV.bt.conectar(dispositivo, alDesconectarse).then(function () {
+      if (FV.actual() !== 'conectar') { FV.bt.desconectar(); return; }   // el usuario canceló mientras tanto
+      return FV.bt.leerBateria(dispositivo.id).then(function (nivel) {
+        FV.sesion.bateria = nivel;          // null si el dispositivo no informa de su batería
+        if (primeraVez) estadoConexion('prueba', p); else conectar(p);
+      });
+    }, function (e) {
+      if (FV.actual() === 'conectar') mostrarFallo(e, p);
+    });
+  }
+
+  /* Abre la ventana con los dispositivos cercanos. Tiene que llamarse desde un toque (lo exige el navegador). */
+  function buscar(p, soloElGuardado) {
+    FV.bt.elegir(soloElGuardado ? FV.prefs.emparejado : null).then(function (d) {
+      var mismo = d.id === FV.prefs.emparejadoId || (soloElGuardado && d.nombre === FV.prefs.emparejado);
+      conectarCon(d, p, !mismo);
+    }, function (e) { mostrarFallo(e, p); });
+  }
+
+  function textoBateria() {
+    var b = FV.sesion.bateria;
+    return b == null ? '' : ' Batería al ' + b + ' %.';
+  }
+
+  var MOTIVOS = {
+    cancelado: 'No has elegido ningún dispositivo. Pulsa «Buscar dispositivos cercanos» y elige el tuyo en la lista.',
+    tiempo: 'No he podido conectar: el dispositivo no responde. Comprueba que está encendido y cerca del móvil.',
+    elegir: 'Para volver a conectarlo, elígelo otra vez en la lista de dispositivos cercanos.',
+    fallo: 'No he podido conectar con ese dispositivo. Comprueba que está encendido, cerca del móvil y que no está conectado a otro teléfono.'
+  };
 
   FV.pantallas.conectar = {
     titulo: 'Conectar accesorio',
@@ -31,17 +80,19 @@
     // El foco va al mensaje del estado, que es lo que ha cambiado.
     foco: '#mensaje',
     html: function (p) {
-      var s = FV.sesion;
       var mensaje, botones;
-      switch (p.estado) {
-        case 'lista':
-          mensaje = 'He encontrado ' + ACCESORIOS.length + ' accesorios. Elige el tuyo.';
-          botones = ACCESORIOS.map(function (nombre) {
-            return ui.boton('Accesorio ' + nombre, 'elegir', '', 'data-nombre="' + nombre + '"');
-          }).join('');
+      var guardado = FV.prefs.emparejado;
+      var nombre = p.elegido ? FV.escapar(p.elegido.nombre) : '';
+      var estado = p.estado;
+      if (estado === 'buscando' && !FV.bt.modo) estado = 'nosoportado';
+      switch (estado) {
+        case 'conectando':
+          mensaje = 'Conectando con «' + nombre + '»…';
+          botones = '<div class="buscando" aria-hidden="true"><span></span><span></span><span></span></div>' +
+            ui.boton('Cancelar', 'cancelar');
           break;
         case 'prueba':
-          mensaje = 'Tu accesorio acaba de vibrar. ¿La has notado?';
+          mensaje = ui.estado(true, 'Conectado con «' + nombre + '».') + ' Te acabo de enviar una vibración de prueba. ¿La has notado?';
           botones = ui.boton('Sí, la he notado', 'notada', 'principal') +
             ui.boton('No la he notado', 'noNotada') + ui.boton('Repetir vibración', 'repetir');
           break;
@@ -51,7 +102,7 @@
             ui.boton('Subir intensidad', 'subir') + ui.boton('Volver', 'volver');
           break;
         case 'conectado':
-          mensaje = ui.estado(true, 'Accesorio conectado. Batería al ' + s.bateria + ' %.');
+          mensaje = ui.estado(true, 'Accesorio conectado: «' + FV.escapar(FV.prefs.emparejado) + '».' + textoBateria());
           if (p.volverAlPartido) {
             botones = ui.boton('Volver al partido', 'alPartido', 'principal');
           } else if (!FV.prefs.ultimaPractica) {
@@ -68,39 +119,67 @@
           break;
         case 'error':
           // Mensajes sin tecnicismos: dicen qué pasa y qué hacer (perfil de Manuel).
-          mensaje = ui.estado(false, 'No encuentro tu accesorio. Comprueba que está encendido y cerca del móvil.');
-          botones = ui.boton('Reintentar', 'reintentar', 'principal') + ui.boton('Volver', 'volver');
+          var puedeReintentar = p.elegido && p.motivo !== 'cancelado' && p.motivo !== 'elegir';
+          mensaje = ui.estado(false, MOTIVOS[p.motivo] || MOTIVOS.fallo);
+          botones = (puedeReintentar ? ui.boton('Reintentar', 'reintentar', 'principal') : '') +
+            ui.boton('Buscar dispositivos cercanos', 'buscar', puedeReintentar ? '' : 'principal') + ui.boton('Volver', 'volver');
           break;
         case 'bluetooth':
-          mensaje = ui.estado(false, 'El móvil no puede buscar accesorios. Activa el Bluetooth en los ajustes del móvil.');
-          botones = ui.boton('Reintentar', 'reintentar', 'principal') + ui.boton('Volver', 'volver');
+          mensaje = ui.estado(false, 'El Bluetooth del móvil está apagado.') +
+            (FV.bt.modo === 'nativo' ? ' Pulsa «Activar Bluetooth».' : ' Actívalo en los ajustes del móvil y vuelve a intentarlo.');
+          botones = (FV.bt.modo === 'nativo' ? ui.boton('Activar Bluetooth', 'activarBt', 'principal') : ui.boton('Reintentar', 'buscar', 'principal')) +
+            ui.boton('Volver', 'volver');
           break;
-        default:
-          mensaje = 'Buscando tu accesorio. Enciéndelo y déjalo cerca del móvil.';
-          botones = '<div class="buscando" aria-hidden="true"><span></span><span></span><span></span></div>' +
-            ui.boton('Cancelar', 'volver');
+        case 'permiso':
+          mensaje = ui.estado(false, 'La app no tiene permiso para buscar dispositivos cercanos.') +
+            ' Dáselo en los ajustes de la app («Dispositivos cercanos» o «Bluetooth») y vuelve a intentarlo.';
+          botones = (FV.bt.modo === 'nativo' ? ui.boton('Abrir los ajustes de la app', 'ajustesApp', 'principal') : '') +
+            ui.boton('Reintentar', 'buscar') + ui.boton('Volver', 'volver');
+          break;
+        case 'nosoportado':
+          mensaje = ui.estado(false, 'Este navegador no puede usar el Bluetooth.') +
+            ' Pasa en iPhone y en algunos navegadores. Usa la app de Android, o Chrome en Android o en el ordenador.';
+          botones = ui.boton('Seguir solo con el móvil <span class="etiqueta-beta">Beta</span>', 'soloMovil', 'principal') + ui.boton('Volver', 'volver');
+          break;
+        default:   // 'buscando': inicio de la conexión. La ventana de dispositivos se abre con un toque del usuario.
+          if (guardado) {
+            mensaje = 'Tu accesorio es «' + FV.escapar(guardado) + '». Enciéndelo y déjalo cerca del móvil.';
+            botones = ui.boton('Buscar otro accesorio', 'buscar') +
+              ui.boton('Conectar con «' + FV.escapar(guardado) + '»', 'guardado', 'principal');
+          } else {
+            mensaje = 'Enciende el accesorio y déjalo cerca del móvil. Al pulsar el botón se abrirá una ventana con los dispositivos Bluetooth cercanos: elige el tuyo.';
+            botones = ui.boton('Cancelar', 'volver') + ui.boton('Buscar dispositivos cercanos', 'buscar', 'principal');
+          }
       }
       return '<p id="mensaje" tabindex="-1">' + mensaje + '</p><div class="acciones">' + botones + '</div>';
     },
     alEntrar: function (p) {
-      window.clearTimeout(espera);
-      if (p.estado === 'buscando') {
-        // Búsqueda simulada. En el producto real el límite sería de unos 10 segundos.
-        espera = window.setTimeout(function () {
-          if (!FV.sim.bluetooth) estadoConexion('bluetooth', p);
-          else if (FV.sim.apagado) estadoConexion('error', p);
-          else if (FV.prefs.emparejado) conectar(p);          // ya emparejado: sin lista ni prueba (D-04)
-          else estadoConexion('lista', p);
-        }, 2500);
-      } else if (p.estado === 'prueba') {
-        FV.vibrar('prueba', 'movil');   // en el prototipo, la vibración de prueba suena en el móvil
-      }
+      if (p.estado === 'prueba') FV.vibrar('prueba', 'movil');   // en el prototipo, la vibración de prueba sale del móvil
     },
-    alSalir: function () { window.clearTimeout(espera); },
     acciones: {
       volver: function () { FV.volver(); },
-      reintentar: function (b, p) { estadoConexion('buscando', p); },
-      elegir: function (b, p) { p.elegido = b.dataset.nombre; estadoConexion('prueba', p); },
+      cancelar: function (b, p) { FV.bt.desconectar(); estadoConexion('buscando', p); },
+      buscar: function (b, p) { buscar(p, false); },
+      /* Accesorio de siempre: en la app Android se conecta directamente; en el navegador hay que elegirlo
+         otra vez en la ventana (Chrome solo muestra ese dispositivo). */
+      guardado: function (b, p) {
+        if (FV.bt.modo === 'nativo' && FV.prefs.emparejadoId) conectarCon({ id: FV.prefs.emparejadoId, nombre: FV.prefs.emparejado }, p, false);
+        else buscar(p, true);
+      },
+      reintentar: function (b, p) {
+        if (p.elegido) conectarCon(p.elegido, p, p.elegido.id !== FV.prefs.emparejadoId);
+        else buscar(p, false);
+      },
+      activarBt: function (b, p) {
+        FV.bt.activar().then(function () { FV.avisar('Bluetooth activado.'); estadoConexion('buscando', p); },
+          function () { FV.avisar('El Bluetooth sigue apagado.'); });
+      },
+      ajustesApp: function () { FV.bt.abrirAjustesApp(); },
+      soloMovil: function () {
+        FV.sesion.soloMovil = true;
+        FV.ir('partidos', {});
+        FV.avisar('Sigues solo con el móvil. Función en desarrollo: no hay posición del balón.');
+      },
       repetir: function (b, p) {
         if (p.estado === 'prueba') { FV.vibrar('prueba', 'movil'); FV.avisar('Vibración repetida.'); }
         else estadoConexion('prueba', p);
@@ -355,10 +434,10 @@
       var conectado = s.accesorio === 'conectado';
       var filas = [];
 
-      filas.push('Accesorio: ' + (conectado ? ui.estado(true, 'conectado') :
+      filas.push('Accesorio: ' + (conectado ? ui.estado(true, 'conectado') + (s.dispositivo ? ' (' + FV.escapar(s.dispositivo.nombre) + ')' : '') :
         s.soloMovil ? 'no se usa (modo solo móvil, beta)' : ui.estado(false, 'sin conectar')));
       if (conectado) {
-        filas.push('Batería del accesorio: ' + (s.bateria < 20 ? ui.estado(false, 'baja, ' + s.bateria + ' %') : s.bateria + ' %'));
+        filas.push('Batería del accesorio: ' + (s.bateria == null ? 'el dispositivo no informa de su batería' : s.bateria < 20 ? ui.estado(false, 'baja, ' + s.bateria + ' %') : s.bateria + ' %'));
       }
       filas.push('Vibraciones: ' + (s.vibracionesPausa ? '<span aria-hidden="true">⏸</span> en pausa' : 'activas'));
       filas.push('Narración: ' + (s.narracionPausa ? '<span aria-hidden="true">⏸</span> en pausa' : 'activa'));

@@ -15,7 +15,8 @@ window.FV = window.FV || {};
     sonido: false,                // pitidos con el ritmo de cada patrón (P3; útil en iPhone, que no vibra)
     volumen: 3,                   // 1 a 5
     narracion: 'normal',          // 'minima' | 'normal' | 'detallada'
-    emparejado: null,             // nombre del accesorio emparejado
+    emparejado: null,             // nombre del accesorio Bluetooth emparejado
+    emparejadoId: null,           // su identificador (dirección Bluetooth en Android; id de Chrome en la web)
     ultimaPractica: null,         // texto, p. ej. «5 de 5»
     equipo: null                  // nombre del equipo elegido la última vez (no volver a preguntarlo)
   };
@@ -54,7 +55,8 @@ window.FV = window.FV || {};
   FV.nuevaSesion = function () {
     FV.sesion = {
       accesorio: 'desconectado',  // 'desconectado' | 'conectado'
-      bateria: 90,
+      bateria: null,              // % real del accesorio; null si no informa de su batería
+      dispositivo: null,          // { id, nombre } del dispositivo Bluetooth conectado
       soloMovil: false,           // modo beta sin accesorio (D-01)
       partidoId: null,
       equipo: null,               // 'local' | 'visitante' | 'ninguno'

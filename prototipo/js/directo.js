@@ -223,9 +223,14 @@
     }
     e.sinEmpezar = comp.status.type.state === 'pre';
 
-    // La batería del accesorio baja con el tiempo de partido (simulado: 1 % cada 6 minutos).
-    if (FV.sesion.accesorio === 'conectado' && e.minBateria !== undefined && e.min - e.minBateria >= 6) { P.gastarBateria(1); e.minBateria = e.min; }
-    if (e.minBateria === undefined) e.minBateria = e.min;
+    // Batería real del accesorio: se vuelve a leer cada 5 minutos de partido (si el dispositivo la ofrece).
+    if (FV.sesion.dispositivo && FV.sesion.bateria != null && (e.minBateria === undefined || e.min - e.minBateria >= 5)) {
+      e.minBateria = e.min;
+      FV.bt.leerBateria(FV.sesion.dispositivo.id).then(function (n) {
+        if (n == null || !FV.sesion.dispositivo) return;
+        if (n < FV.sesion.bateria) P.gastarBateria(FV.sesion.bateria - n);   // avisa al bajar del 20 %
+      });
+    }
 
     if (e.internet) { e.minMostrado = e.min; e.marcadorMostrado = e.marcador.slice(); }
     FV.sim.actualizar();

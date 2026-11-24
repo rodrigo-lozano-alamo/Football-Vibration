@@ -25,7 +25,8 @@
   /* Escenarios de prueba con usuarios (dos tareas críticas) y una tarea complementaria. */
   var TAREAS = {
     A: { nombre: 'A · Puesta en marcha (T2 + T4)', corto: 'Puesta en marcha', objetivo: 120,
-      escenario: 'Acabas de llegar a tu asiento del estadio y faltan unos minutos para el Atlético–Betis. Tu accesorio ya está emparejado de otra vez. Prepara la app para seguir el partido desde el estadio, apoyando al Atlético. Avísame cuando creas que ya está siguiendo el partido.' },
+      // [PARTIDO] y [EQUIPO]: el moderador los sustituye por un partido real de ese día (en juego o a punto de empezar).
+      escenario: 'Acabas de llegar a tu asiento del estadio para ver el [PARTIDO]. Tu accesorio ya está emparejado de otra vez. Prepara la app para seguir el partido desde el estadio, apoyando al [EQUIPO]. Avísame cuando creas que ya está siguiendo el partido.' },
     B: { nombre: 'B · Identificar un evento y ajuste rápido (T6 + T7)', corto: 'Evento y ajuste rápido', objetivo: 30,
       escenario: 'Estás siguiendo el partido. En cuanto notes un aviso, dime qué ha pasado; si no estás seguro, puedes pedir que se repita. Después, imagina que un amigo empieza a hablarte: haz que la app deje de hablar sin que dejen de llegar las vibraciones.' },
     C: { nombre: 'C · Práctica de patrones (T3, complementaria)', corto: 'Práctica de patrones', objetivo: 300,

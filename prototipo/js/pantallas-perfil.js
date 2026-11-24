@@ -151,7 +151,7 @@
       if (!FV.partido.e) s.soloMovil = false;
       var conectado = s.accesorio === 'conectado';
       var estado = conectado
-        ? ui.estado(true, 'Accesorio conectado. Batería al ' + s.bateria + ' %.')
+        ? ui.estado(true, 'Accesorio conectado: «' + FV.escapar(FV.prefs.emparejado || '') + '».' + (s.bateria == null ? '' : ' Batería al ' + s.bateria + ' %.'))
         : ui.estado(false, 'Accesorio sin conectar.');
       // La acción principal es siempre el siguiente paso lógico.
       var botones = conectado
@@ -213,7 +213,10 @@
             { texto: 'Mantener emparejado', principal: true },
             { texto: 'Olvidar este accesorio', accion: function () {
               FV.prefs.emparejado = null;
+              FV.prefs.emparejadoId = null;
+              FV.bt.desconectar();
               FV.sesion.accesorio = 'desconectado';
+              FV.sesion.dispositivo = null;
               FV.repintar('#titulo');
               FV.guardar('Accesorio olvidado.');
             } }

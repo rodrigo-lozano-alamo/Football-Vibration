@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -40,6 +41,17 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Patrones de vibración de los eventos. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Bluetooth para buscar y conectar el accesorio (plugin bluetooth-le).
+         «neverForLocation»: la búsqueda no se usa para saber dónde está el usuario, así que en Android 12 o
+         superior no hace falta pedir el permiso de ubicación (solo «Dispositivos cercanos»). -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s"
+        tools:node="replace" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:targetApi="s" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 
     <!-- Desde Android 11 hay que declarar que la app usa un motor de voz (TextToSpeech) para poder encontrarlo. -->
     <queries>

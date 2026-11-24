@@ -5,18 +5,19 @@
 > - `js/traza.js`: **registro automático de la prueba**. Se activa con `?prueba=U1` en la dirección o desde «Herramientas de prueba → Prueba de usabilidad». Mide la puesta en marcha, errores de validación, «Volver», reintentos, aciertos de la práctica por patrón y tiempos de reacción. Se descarga en JSON y se importa en el panel.
 > - Cuestionario inicial (P02): el botón «Siguiente» va justo debajo de las opciones (feedback de la P2).
 > - La guía de la evaluación está en `../Docuementacion/Memoria_Practica_3.md`.
-> - **Partidos reales** (`js/directo.js`): «Elegir partido» muestra los partidos de hoy de LaLiga, Hypermotion, Copa, competiciones UEFA, Premier, Serie A, Bundesliga, Ligue 1 y Liga Portugal, con la API pública de ESPN (sin clave). Cada jugada (gol, córner, falta, penalti, gol anulado, tarjetas, disparos, cambios) se traduce al español y vibra igual que en los partidos de ejemplo. Si la API no responde dos veces seguidas, salta el aviso real de «Sin conexión». Los partidos de ejemplo se mantienen para practicar y para las pruebas de usabilidad.
+> - **Partidos reales** (`js/directo.js`): «Elegir partido» muestra los partidos de hoy de LaLiga, Hypermotion, Copa, competiciones UEFA, Premier, Serie A, Bundesliga, Ligue 1 y Liga Portugal, con la API pública de ESPN (sin clave). Cada jugada (gol, córner, falta, penalti, gol anulado, tarjetas, disparos, cambios) se traduce al español y vibra igual que en los partidos de ejemplo. Si la API no responde dos veces seguidas, salta el aviso real de «Sin conexión». Los partidos de ejemplo se han quitado: la app solo usa partidos reales.
 > - **Sonido de los eventos** (Vibración y narración): pitidos con el ritmo de cada patrón, para iPhone (no vibra desde la web) o para quien nota poco la vibración.
 > - **App Android**: `js/nativo.js` conecta con el plugin nativo de la APK (vibración con intensidad real, voz nativa, pantalla encendida). Ver `../app-android/README.md`.
+> - **Bluetooth real** (`js/bluetooth.js`): «Conectar accesorio» abre la ventana del sistema con los dispositivos Bluetooth cercanos de verdad (Web Bluetooth en Chrome; plugin nativo en la APK), conecta, lee la batería real si el dispositivo la ofrece y avisa si se desconecta.
 > - Texto «Muy grande» con zoom al 200 %: sin desplazamiento horizontal en ninguna pantalla y con menos palabras partidas.
 
 App móvil accesible para seguir partidos de fútbol con un accesorio háptico, patrones de vibración y audiodescripción. Este prototipo es una **web móvil** en HTML, CSS y JavaScript, sin instalación ni dependencias.
 
-> Es un prototipo: los datos del partido son simulados, no hay Bluetooth real ni servidor. La función «Seguir solo con el móvil» está marcada como **beta**.
+> Los partidos son **reales** (API pública de ESPN) y el Bluetooth es **real**. Como el accesorio háptico todavía no existe, se puede conectar cualquier dispositivo Bluetooth de baja energía (reloj, pulsera, auriculares…) y las vibraciones salen del móvil. La función «Seguir solo con el móvil» está marcada como **beta**.
 
 ## Cómo abrirlo
 
-**Opción A — doble clic.** Abre `index.html` en Chrome o Edge. Funciona tal cual.
+**Opción A — en línea.** https://rodrigo-lozano-alamo.github.io/Football-Vibration/ (el Bluetooth del navegador necesita https o localhost: con doble clic sobre `index.html` no funciona).
 
 **Opción B — servidor local en el puerto 8080 (recomendada para probar en el móvil).** Haz doble clic en `iniciar-servidor.bat` o, desde esta carpeta, ejecuta:
 
@@ -33,12 +34,12 @@ Para verlo a tamaño de móvil en el ordenador: F12 → icono de dispositivo →
 | Tarea | Cómo |
 |---|---|
 | T1 Configurar el perfil | Al abrir por primera vez: tres preguntas, resumen y guardar. Pulsa «Siguiente» sin elegir para ver la validación. |
-| T2 Conectar el accesorio | Inicio → «Conectar accesorio». La primera vez pide elegirlo y confirmar la vibración de prueba. |
+| T2 Conectar el accesorio | Inicio → «Conectar accesorio» → «Buscar dispositivos cercanos»: se abre la ventana del sistema con los dispositivos Bluetooth reales. La primera vez se confirma la vibración de prueba; después basta con «Conectar con …». |
 | T3 Calibrar y practicar | Tras conectar → «Ajustar vibración y narración» → «Practicar patrones». |
-| T4 Partido y entorno | «Elegir partido» → equipo → entorno → «Iniciar seguimiento». |
-| T5–T7 Seguir el partido | Pantalla Partido: el partido avanza solo (1 minuto de juego = 2 segundos). Controles rápidos siempre visibles. |
-| T8 Ponerse al día | Elige «Sevilla contra Valencia», que ya está en el minuto 34. |
-| T9 Fallos de conexión | El partido Atlético–Betis pierde internet en el minuto 70 y lo recupera en el 72. También se puede provocar desde el simulador. |
+| T4 Partido y entorno | «Elegir partido» (partidos reales de hoy) → equipo → entorno → «Iniciar seguimiento». |
+| T5–T7 Seguir el partido | Pantalla Partido: se actualiza sola cada 15 s con las jugadas reales. Controles rápidos siempre visibles. Para no esperar una jugada, las herramientas de prueba permiten lanzar un evento. |
+| T8 Ponerse al día | Elige un partido que ya esté en juego. |
+| T9 Fallos de conexión | Sin internet (modo avión) la app avisa tras dos consultas fallidas y anuncia el marcador al volver. Si se apaga el dispositivo Bluetooth, avisa de la desconexión. También se puede provocar desde las herramientas de prueba. |
 | T10 Finalizar | «Finalizar sesión» durante el partido (pide confirmación) o al terminar. |
 
 ## Simulador del accesorio
@@ -50,8 +51,8 @@ Está **plegado al final de la página**, bajo «Herramientas de prueba (equipo 
 
 - Mini campo con la posición del balón y su descripción en texto.
 - Registro de los patrones emitidos (origen, evento y valores en milisegundos).
-- Botones para lanzar eventos, cortar internet, desconectar el accesorio, simular batería baja o que está apagado.
-- «Saltar al siguiente evento» para no esperar, y «Borrar perfil y reiniciar» para volver a empezar.
+- Botones para lanzar eventos, cortar internet, desconectar el accesorio y simular batería baja.
+- «Actualizar el partido ahora» para no esperar a la siguiente consulta, y «Borrar perfil y reiniciar» para volver a empezar.
 
 ## Vibración y voz
 
@@ -65,21 +66,17 @@ Está **plegado al final de la página**, bajo «Herramientas de prueba (equipo 
 index.html                  Estructura fija: barra, aviso de conexión, zona de pantallas, avisos y simulador
 css/estilos.css             Dos temas (estándar y alto contraste), tamaños en rem, iconos decorativos
 fuentes/                    Tipografía Atkinson Hyperlegible (regular y negrita)
-data/partido-simulado.json  Partidos, eventos y posiciones del balón (simulados)
 js/almacen.js               Preferencias (localStorage con try/catch) y estado de la sesión
 js/patrones.js              Tabla de patrones y función de vibración
 js/voz.js                   Narración, avisos aria-live y lectura del resumen
 js/app.js                   Navegación, gestión del foco, validación, diálogos
-js/partido.js               Motor del partido: temporizador, eventos, conexión
+js/partido.js               Motor del partido: eventos, avisos, conexión
+js/directo.js               Partidos reales (API de ESPN): lista del día y jugadas en directo
+js/bluetooth.js             Bluetooth real (Web Bluetooth o plugin nativo de la APK)
+js/nativo.js                Puente con la app Android (vibración con intensidad, voz nativa)
+js/traza.js                 Registro de la prueba de usabilidad (P3)
 js/simulador.js             Simulador del accesorio
 js/pantallas-*.js           Las 17 pantallas
-js/datos-respaldo.js        Copia del JSON para cuando se abre con doble clic
-```
-
-Si cambias `data/partido-simulado.json`, regenera la copia desde esta carpeta:
-
-```
-node -e "const fs=require('fs');fs.writeFileSync('js/datos-respaldo.js','window.FV_DATOS_RESPALDO = '+JSON.stringify(JSON.parse(fs.readFileSync('data/partido-simulado.json','utf8')),null,1)+';\n')"
 ```
 
 ## Accesibilidad

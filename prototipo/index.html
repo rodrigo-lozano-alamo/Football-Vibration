@@ -73,10 +73,11 @@
   <noscript><p class="sin-js">Esta app necesita JavaScript para funcionar.</p></noscript>
 
   <!-- Scripts clásicos (sin módulos) para que funcione abriendo index.html directamente. -->
-  <script src="js/datos-respaldo.js"></script>
   <script src="js/almacen.js"></script>
   <!-- Puente con la app Android (vibración con intensidad, voz nativa). En el navegador no hace nada. -->
   <script src="js/nativo.js"></script>
+  <!-- Bluetooth real: Web Bluetooth en Chrome, plugin nativo en la app Android. -->
+  <script src="js/bluetooth.js"></script>
   <script src="js/patrones.js"></script>
   <script src="js/voz.js"></script>
   <script src="js/app.js"></script>

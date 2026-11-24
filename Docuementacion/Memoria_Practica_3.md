@@ -38,7 +38,8 @@ Anexos: A. Consentimiento informado · B. Guion del moderador · C. Hoja de obse
 | Panel de evaluación (moderador) | https://rodrigo-lozano-alamo.github.io/Football-Vibration/prototipo/evaluacion.html |
 | Código fuente | https://github.com/rodrigo-lozano-alamo/Football-Vibration |
 | App Android (APK) | Se genera en `app-android/FootballVibration.apk` (apartado 28.4). No se sube al repositorio: para compartirla, adjuntarla como *Release* de GitHub. `[RELLENAR: enlace]` |
-| Datos de partidos | Partidos **reales** del día (API pública de ESPN) y dos partidos de ejemplo para practicar (apartado 28.3). |
+| Datos de partidos | Partidos **reales** del día (API pública de ESPN). Los partidos de ejemplo de la P2 se han quitado (apartado 28.3). |
+| Conexión del accesorio | **Bluetooth real**: la app abre la ventana del sistema con los dispositivos cercanos y conecta con el elegido (apartado 28.5). |
 | Mockups (Stitch) | Apartado 11 de la memoria P2. |
 | Tecnología | HTML, CSS y JavaScript sin dependencias; APK con Capacitor 8 y un plugin nativo en Java. Desarrollado con apoyo de IA generativa (apartado 29). |
 
@@ -57,13 +58,14 @@ El enunciado pide como mínimo tres tareas críticas completas, con navegación,
 | **T9 Estado y reconexión** | Botón «Estado» fijo en todas las pantallas; aviso de conexión debajo de los controles. | No reproduce avisos atrasados al volver la conexión. | Aviso técnico por vibración, voz y `role="alert"`. |
 | **T10 Finalizar** | Partido → Final → Sesión finalizada. | Confirmación si el partido sigue en juego; la opción segura recibe el foco. | «Ajustes guardados. Recuerda apagar el accesorio». |
 
-T5 (seguir el balón) depende del accesorio físico y solo se puede simular (mini campo del simulador). T8 (ponerse al día) se prueba con el partido Sevilla–Valencia, que empieza en el minuto 34.
+T5 (seguir el balón) depende del accesorio físico y solo se puede simular (mini campo del simulador). T8 (ponerse al día) se prueba eligiendo un partido real que ya esté en juego.
 
 ### 19.3 Limitaciones del prototipo que afectan a la evaluación
 
 - **Vibración: usar Android.** La mejor opción para las pruebas es la **APK** (vibración nativa con intensidad); si no, Chrome para Android. En iPhone (Safari) no existe `navigator.vibrate`: allí se puede activar «Sonido de los eventos», pero entonces se evalúa el ritmo, no la percepción táctil, y debe indicarse en los resultados.
 - **No hay accesorio físico.** El móvil hace de accesorio: vibra con los patrones del accesorio. La percepción en las rodillas o en la mano sobre una superficie háptica no se evalúa.
-- **Partidos reales y de ejemplo.** Los partidos reales dependen de que haya partidos ese día y de una API no oficial. Para las pruebas con usuarios se usan los **partidos de ejemplo**: tienen eventos a cualquier hora y todos los participantes viven la misma situación, así los tiempos son comparables.
+- **Solo partidos reales.** Dependen de que haya partidos ese día y de una API no oficial. Las pruebas con usuarios se programan **durante un partido real** (o justo antes de que empiece); para que todos los participantes vivan la misma situación, el moderador lanza los eventos del escenario B desde las herramientas de prueba. Se anota en cada sesión qué partido se usó.
+- **Accesorio: cualquier dispositivo Bluetooth de baja energía.** El accesorio háptico todavía no existe. La app busca y conecta de verdad por Bluetooth, así que para las pruebas sirve un reloj, una pulsera de actividad o unos auriculares con Bluetooth LE; las vibraciones salen del móvil.
 - **APK compilada pero sin probar en un móvil.** Se generó y compiló (apartado 28.4), pero no había móvil ni emulador disponible al prepararla. `[RELLENAR: resultado de instalarla en un móvil del equipo]`.
 
 ---
@@ -143,7 +145,7 @@ Test de usabilidad **moderado y presencial**, con **protocolo de pensar en voz a
 
 ### 22.2 Materiales
 
-- Móvil **Android con la APK instalada** (o con Chrome y el prototipo abierto), vibración activada y volumen medio (para el participante). Para el escenario A se usa el partido de ejemplo Atlético–Betis.
+- Móvil **Android con la APK instalada** (o con Chrome y el prototipo abierto), vibración activada y volumen medio (para el participante). Además, un **dispositivo Bluetooth de baja energía** (reloj, pulsera de actividad…) que hará de accesorio.
 - Segundo dispositivo con el **panel de evaluación** (para el observador).
 - Antifaz / gafas de simulación, auricular abierto, altavoz con ruido de estadio (opcional, escenario A y B en «estadio»).
 - Consentimiento y guion impresos (anexos A y B).
@@ -152,7 +154,7 @@ Test de usabilidad **moderado y presencial**, con **protocolo de pensar en voz a
 
 1. Abrir el prototipo, desplegar «Herramientas de prueba» (al final) y pulsar **«Borrar perfil y reiniciar»**.
 2. Crear el perfil del participante (T1) **o** dejar que lo cree él si se quiere observar T1 (opcional).
-3. Emparejar el accesorio una vez («Conectar accesorio» → elegir → «Sí, la he notado») y finalizar sesión, para que el escenario A parta de un **accesorio ya emparejado y sin conectar** (uso habitual de la P1).
+3. Emparejar el dispositivo Bluetooth una vez («Conectar accesorio» → «Buscar dispositivos cercanos» → elegirlo en la ventana → «Sí, la he notado») y finalizar sesión, para que el escenario A parta de un **accesorio ya emparejado y sin conectar** (uso habitual de la P1).
 4. En «Prueba de usabilidad», escribir el código (U1…) y pulsar **«Empezar registro»**. Plegar las herramientas y volver a Inicio.
 
 ### 22.4 Escenarios con usuarios
@@ -161,18 +163,20 @@ El enunciado pide **dos tareas críticas**. Elegimos las dos que corresponden a 
 
 **Escenario A · Puesta en marcha (T2 + T4)** — tarea crítica 1
 
-> «Acabas de llegar a tu asiento del estadio y faltan unos minutos para el Atlético–Betis. Tu accesorio ya está emparejado de otra vez. Prepara la app para seguir el partido desde el estadio, apoyando al Atlético. Avísame cuando creas que ya está siguiendo el partido.»
+> «Acabas de llegar a tu asiento del estadio para ver el **[PARTIDO]**. Tu accesorio ya está emparejado de otra vez. Prepara la app para seguir el partido desde el estadio, apoyando al **[EQUIPO]**. Avísame cuando creas que ya está siguiendo el partido.»
+>
+> *[PARTIDO] y [EQUIPO]: el moderador los sustituye por un partido real de ese día, en juego o a punto de empezar, y lo anota.*
 
 - Inicio del tiempo: cuando el moderador termina de leer. Fin: el participante dice que ha terminado o llega a la pantalla Partido.
-- Éxito: está en Partido con el partido Atlético–Betis, entorno «estadio» y equipo Atlético.
+- Éxito: está en Partido (o en «Ponerse al día») con el partido indicado, entorno «estadio» y el equipo indicado.
 - Errores que se cuentan: elegir otro partido o entorno, pulsar «Siguiente/Confirmar» sin elegir (error de validación), entrar en una pantalla que no lleva al objetivo y tener que volver, no entender el mensaje de error del accesorio.
-- Variante (opcional, para T9): activar «Accesorio apagado al buscar» en las herramientas para que el primer intento falle, como en el escenario E2 de la P2.
+- Variante (opcional, para T9): dejar el dispositivo Bluetooth apagado al empezar para que el primer intento falle, como en el escenario E2 de la P2 (fallo real, no simulado).
 
 **Escenario B · Identificar un evento y hacer un ajuste rápido (T6 + T7)** — tarea crítica 2
 
 > «Estás siguiendo el partido. En cuanto notes un aviso, dime qué ha pasado; si no estás seguro, puedes pedir que se repita. Después, imagina que un amigo empieza a hablarte: haz que la app deje de hablar sin que dejen de llegar las vibraciones.»
 
-- El observador lanza un evento (por ejemplo «Córner») desde las herramientas de prueba en el móvil del participante, o se espera al siguiente evento automático del partido.
+- El observador lanza un evento (por ejemplo «Córner») desde las herramientas de prueba en el móvil del participante, o se espera a la siguiente jugada real del partido.
 - Éxito: nombra correctamente el evento (por la vibración o con una repetición) **y** pausa la narración sin pausar las vibraciones.
 - Errores: nombrar otro evento, pulsar «Pausar vibraciones» en vez de «Pausar narración», salir de Partido, pulsar «Finalizar sesión».
 - Se anota si reconoció el evento **solo por la vibración** o necesitó audio o repetición.
@@ -375,7 +379,7 @@ Antes de la evaluación se repasó la memoria de la P2 entera y se recogieron to
 
 | # | Pendiente en la P2 | Dónde se dijo | Estado en la P3 | Cómo se ha resuelto |
 | --- | --- | --- | --- | --- |
-| 1 | Partidos de ejemplo: «buscar algún API donde salgan los partidos en vivo» | 14.1 y aviso «Partidos de ejemplo» en la app | **Hecho** | Partidos reales del día con la API pública de ESPN (28.3). Los de ejemplo se mantienen para practicar y para las pruebas. |
+| 1 | Partidos de ejemplo: «buscar algún API donde salgan los partidos en vivo» | 14.1 y aviso «Partidos de ejemplo» en la app | **Hecho** | Partidos reales del día con la API pública de ESPN (28.3). Los partidos de ejemplo se han quitado. |
 | 2 | La web no vibra: «crear un apk para poder implementar la vibración» | 14.1, 14.4, N-21 | **Hecho (falta probar en móvil)** | APK con Capacitor y plugin nativo (28.4). |
 | 3 | «Desde la web no se puede controlar la intensidad de la vibración» | 15.1 (prompt 1), README | **Hecho en la APK** | Vibración nativa con amplitud 1–255 según «Intensidad». En la web sigue simulándose con «Pulsos reforzados». |
 | 4 | Comprobar las vibraciones de verdad con la APK en Android Studio | 14.4 | **Pendiente** | APK compilada; falta instalarla en un móvil y hacer las comprobaciones de `app-android/README.md`. |
@@ -388,7 +392,8 @@ Antes de la evaluación se repasó la memoria de la P2 entera y se recogieron to
 | 11 | «Seguir solo con el móvil» en desarrollo | 14.1, 18 «Flexibilidad» | **Parcial** | Funciona con los partidos reales (los eventos vibran y se narran en el móvil). Sigue marcado como beta porque no hay posición del balón. |
 | 12 | N-23: control por voz y botones físicos | 17.2, 18.2 | **Pendiente** | Fuera del alcance de esta práctica. Con la APK sería posible (reconocimiento de voz de Android). |
 | 13 | Mockups de Stitch sin generar y enlace «ENLACE» sin rellenar; repetir la evaluación sobre los mockups | 11.1, 12.1, 16 | **Pendiente del equipo** | No es código: hay que generarlos en Stitch y poner el enlace. `[RELLENAR]` |
-| 14 | Datos inventados con nombres reales de jugadores | 15, «Limitaciones» | **Mejorado** | Los partidos reales usan alineaciones y jugadas reales. Los de ejemplo siguen marcados como «Ejemplo» en la lista y en la pantalla Partido. |
+| 14 | Datos inventados con nombres reales de jugadores | 15, «Limitaciones» | **Resuelto** | Ya no hay partidos de ejemplo; todos los nombres, alineaciones y jugadas son reales. |
+| 15 | Búsqueda del accesorio simulada (dos accesorios inventados «Táctil 4F21» y «Táctil 9A03» y batería fija al 90 %) | 12.2 (P05), 14.2 | **Hecho** | Bluetooth real: ventana del sistema con los dispositivos cercanos, conexión real, batería real si el dispositivo la da y aviso real de desconexión (28.5). |
 
 ### 28.2 Cambios aplicados
 
@@ -397,16 +402,17 @@ Antes de la evaluación se repasó la memoria de la P2 entera y se recogieron to
 | 1 | En el cuestionario inicial (P02), «Siguiente» quedaba al fondo de la pantalla. | Va justo debajo de las opciones. | Feedback de la P2: difícil de alcanzar con el pulgar usando una mano. DU 6, Nielsen 7. | R9.2.2 |
 | 2 | No había forma objetiva de medir tiempos y errores. | Registro automático de la prueba (`js/traza.js`), activable con `?prueba=U1` o desde las herramientas de prueba. | Medir O1, O2, O3 y O5 sin depender solo del cronómetro manual. | R9.7.1 |
 | 3 | La evaluación se apuntaba en papel. | Panel de evaluación (`evaluacion.html`): participantes, cronómetro, cuestionario de 25 + 5 preguntas, heurística, resultados y exportación. | Recoger los datos de la P3 de forma homogénea entre los moderadores. | — |
-| 4 | Solo partidos simulados. | «Elegir partido» muestra los partidos reales de hoy agrupados por competición (los del equipo del usuario, primero) y debajo los de ejemplo. Cada pantalla indica si el partido es real o de ejemplo. | Pendiente 1 de la P2; honestidad con el usuario (N2). | R9.3.4, R9.7.1 |
+| 4 | Solo partidos simulados. | «Elegir partido» muestra los partidos reales de hoy agrupados por competición (los del equipo del usuario, primero). La pantalla Partido indica la competición y el origen de los datos. Se quitan los partidos de ejemplo. | Pendiente 1 de la P2; honestidad con el usuario (N2). | R9.3.4, R9.7.1 |
 | 5 | Un fallo de conexión solo se podía simular. | Si la API no responde dos veces seguidas, salta el aviso real «Sin conexión»; al volver, se anuncia el marcador actual sin repetir los avisos atrasados. | La tarea T9 pasa a funcionar con fallos de red reales. | R9.5.2, R9.5.3 |
 | 6 | Vibración solo en navegador y sin intensidad. | APK con vibración nativa con intensidad, voz nativa y pantalla encendida durante el partido. | Pendientes 2 y 3 de la P2. | R9.4.1, R9.3.5 |
 | 7 | Los patrones solo se podían oír en las herramientas de prueba. | Opción del usuario «Sonido de los eventos». | Pendiente 5 de la P2; iPhone. DU 2, DU 4. | R9.1.3, R9.4.1 |
 | 8 | Con «Muy grande» + 200 % había desbordamiento en algunas pantallas. | Sin desbordamiento en ninguna pantalla. | N-22. WCAG 1.4.10. | R9.1.2 |
-| 9 | `[RELLENAR: cambios que salgan de las recomendaciones de prioridad Alta]` | | | |
+| 9 | «Conectar accesorio» mostraba dos accesorios inventados y la batería siempre al 90 %. | Botón «Buscar dispositivos cercanos»: se abre la ventana del sistema con los dispositivos Bluetooth reales. Conexión real, batería real (si el dispositivo la ofrece) y aviso si se desconecta. Mensajes sin tecnicismos para Bluetooth apagado, sin permiso, no conecta o navegador sin Bluetooth. | Petición del equipo tras probar la APK: la conexión parecía de mentira. N1, N2, N9. | R9.2.1, R9.5.1, R9.5.2 |
+| 10 | `[RELLENAR: cambios que salgan de las recomendaciones de prioridad Alta]` | | | |
 
 ### 28.3 Partidos reales en directo
 
-- **Fuente:** API pública de ESPN (`site.api.espn.com`). Es gratuita, no necesita clave y admite llamadas desde el navegador. **No es oficial**: puede cambiar sin aviso, por eso la app lo comunica si falla y mantiene los partidos de ejemplo.
+- **Fuente:** API pública de ESPN (`site.api.espn.com`). Es gratuita, no necesita clave y admite llamadas desde el navegador. **No es oficial**: puede cambiar sin aviso, por eso, si falla, la app lo dice con un mensaje claro y un botón «Volver a buscar».
 - **Competiciones:** LaLiga, LaLiga Hypermotion, Copa del Rey, Liga de Campeones, Liga Europa, Conference League, Premier League, Serie A, Bundesliga, Ligue 1 y Liga Portugal.
 - **Qué se usa:** marcador, minuto, estado (sin empezar, primera parte, descanso, segunda parte, final), alineaciones y **cada jugada con su tipo**. La app consulta el partido cada 15 segundos.
 - **Traducción de las jugadas** a los eventos de la app (mismo patrón de vibración que en la P2):
@@ -434,6 +440,7 @@ En la P2 se dijo que la web no podía vibrar bien y que se haría una APK con An
 | Vibración | Solo duración (y nada en iPhone) | Patrones nativos con **intensidad real**: «Intensidad 4 de 5» → amplitud 204/255 |
 | Voz | Voz del navegador | Voz nativa de Android en español, con el volumen de la app |
 | Pantalla | Se puede apagar en mitad del partido | Se mantiene encendida mientras hay un partido en seguimiento |
+| Bluetooth | Web Bluetooth (Chrome) | Plugin `@capacitor-community/bluetooth-le`: ventana nativa de dispositivos cercanos, permisos y conexión |
 
 - El código web es el mismo: `prototipo/js/nativo.js` detecta si está dentro de la APK.
 - La APK queda en `app-android/FootballVibration.apk`. Para regenerarla: `cd app-android`, `npm install` y `npm run apk` (instrucciones en `app-android/README.md`). También se puede abrir `app-android/android` con Android Studio.
@@ -441,7 +448,35 @@ En la P2 se dijo que la web no podía vibrar bien y que se haría una APK con An
 - **No comprobado:** la APK no se ha ejecutado en un móvil (no había ninguno conectado). `[RELLENAR tras instalarla]`
 - **Limitaciones:** es una APK de depuración (sin firmar para la Play Store); si se bloquea el móvil, Android puede pausar la app (un producto real necesitaría un servicio en primer plano); en iPhone no se pueden instalar APK.
 
-### 28.5 Comprobación
+### 28.5 Conexión Bluetooth real
+
+En la P2 la búsqueda del accesorio era simulada: siempre aparecían dos accesorios inventados y la batería estaba fija al 90 %. Al probar la APK, el equipo vio que «parecía de ejemplo». Ahora la conexión es real:
+
+| Paso | Qué hace la app |
+| --- | --- |
+| 1. «Conectar accesorio» | Explica qué va a pasar: «Al pulsar el botón se abrirá una ventana con los dispositivos Bluetooth cercanos: elige el tuyo». La ventana no se abre sola: el navegador exige un toque del usuario, y así nadie se encuentra una ventana inesperada (N3). |
+| 2. «Buscar dispositivos cercanos» | Se abre la ventana **del sistema** con los dispositivos reales: la de Chrome en la web y una ventana nativa en español en la APK («Dispositivos Bluetooth cercanos»). La primera vez, Android pide el permiso «Dispositivos cercanos»; en Android 12 o superior no pide la ubicación. |
+| 3. Conectando | «Conectando con «Mi Band 7»…» y botón Cancelar. Espera como máximo 10 segundos. |
+| 4. Primera vez | Vibración de prueba y «¿La has notado?», como en la P2. Solo después dice «conectado». |
+| 5. Conectado | Nombre real del dispositivo y su **batería real** si ofrece el servicio estándar de batería (si no, no se inventa: Estado dice «el dispositivo no informa de su batería»). |
+| Siguientes veces | «Conectar con «Mi Band 7»»: en la APK conecta directamente; en Chrome se vuelve a abrir la ventana mostrando solo ese dispositivo. |
+| Si se desconecta | Si el dispositivo se apaga o se aleja, el móvil avisa con vibración, voz y texto (aviso que ya existía en la P2, ahora con desconexiones reales). |
+
+Mensajes de error, sin tecnicismos y con una salida en cada caso:
+
+| Situación | Mensaje | Botones |
+| --- | --- | --- |
+| El usuario cierra la ventana sin elegir | «No has elegido ningún dispositivo…» | Buscar dispositivos cercanos · Volver |
+| Bluetooth apagado | «El Bluetooth del móvil está apagado.» | APK: Activar Bluetooth · Web: Reintentar |
+| Sin permiso | «La app no tiene permiso para buscar dispositivos cercanos…» | Abrir los ajustes de la app · Reintentar |
+| No conecta / no responde | «No he podido conectar con ese dispositivo. Comprueba que está encendido, cerca del móvil…» | Reintentar · Buscar dispositivos cercanos · Volver |
+| Navegador sin Bluetooth (iPhone, Firefox) | «Este navegador no puede usar el Bluetooth… Usa la app de Android, o Chrome» | Seguir solo con el móvil (beta) · Volver |
+
+- **Qué se puede conectar:** cualquier dispositivo **Bluetooth de baja energía** (relojes, pulseras, muchos auriculares). El accesorio háptico de Football Vibration sería uno de ellos. Los dispositivos solo con Bluetooth clásico (algunos altavoces antiguos) no aparecen.
+- **Las vibraciones siguen saliendo del móvil:** un reloj cualquiera no entiende los patrones de Football Vibration. Cuando exista el accesorio, se le enviarían por una característica Bluetooth propia.
+- **Comprobado** (simulando la ventana de dispositivos en Chrome y el plugin nativo): cancelar, Bluetooth apagado, falta de permiso, fallo al conectar y reintento, vibración de prueba, lectura de la batería, desconexión del dispositivo y reconexión directa. **Falta comprobarlo con un dispositivo Bluetooth real en el móvil.** `[RELLENAR]`
+
+### 28.6 Comprobación
 
 Comprobación de los cambios: se recorrió automáticamente el prototipo en Chrome (sin interfaz) con el registro activo: cuestionario con un error de validación, conexión del accesorio, práctica de patrones, escenario A completo hasta Partido y un córner seguido de «Pausar narración». El registro calculó la puesta en marcha, el tiempo de la tarea marcada y la reacción al evento, y no hubo errores de JavaScript. El panel se probó dando de alta participantes, tareas, un cuestionario (SUS calculado correctamente: 75,0 para las respuestas de prueba) y un hallazgo heurístico; los datos de prueba se borraron después. **Esto comprueba que las herramientas funcionan, no la usabilidad: eso solo lo dicen las pruebas con personas.**
 
@@ -453,7 +488,8 @@ Comprobación de los cambios: se recorrió automáticamente el prototipo en Chro
 | --- | --- | --- | --- |
 | 1. Continuar el proyecto | «Quiero que leas el enunciado de la práctica 3 y después leas la memoria de la práctica 2 para que tengas el contexto de nuestro documento y puedas continuar y terminar nuestro proyecto. Sobre la documentación que se necesite hazla en un md.» | La IA (Claude Code) leyó los dos PDF y el código, propuso las herramientas de evaluación, implementó el registro automático y el panel del moderador, corrigió el botón de P02 y redactó este plan de evaluación con huecos para los resultados. | `[RELLENAR: qué se revisó, qué se cambió del plan (escenarios, umbrales, preguntas personalizadas) y por qué]` |
 | 2. Pendientes de la P2, partidos reales y APK | «Quiero que revises de nuevo la memoria de la práctica 2 y veas todas las cosas que pusimos para mejorar que había unas cuantas por toda la práctica, por ejemplo que se viesen de verdad los partidos y no sea un ejemplo. Y por último que intentes pulir el proyecto para que pueda hacer una apk en Android Studio o donde tú veas mejor.» | La IA listó 14 pendientes de la P2 (tabla 28.1); propuso la API de ESPN tras comprobar que respondía sin clave; implementó los partidos reales, la APK con Capacitor y un plugin nativo, el sonido de los eventos y la corrección del zoom. Lo probó en Chrome automatizado y compiló la APK. | `[RELLENAR: qué se comprobó en el móvil, qué se aceptó o se cambió]` |
-| 3. `[RELLENAR]` | | | |
+| 3. Bluetooth real y sin partidos de ejemplo | «Va todo fenomenal, puedes eliminar los partidos de ejemplos ya que los verdaderos se ven bien, pero lo único que falla es lo del bluetooth, es como si pusiese ejemplos también, haz mejor que salga una pestaña del dispositivo bluetooth y se vean de verdad los dispositivos cercanos. Cámbialo también en la apk.» | La IA quitó los partidos de ejemplo y sus datos, sustituyó la búsqueda simulada por Bluetooth real (Web Bluetooth en Chrome y el plugin `bluetooth-le` en la APK), con lectura de la batería real y aviso de desconexión, y recompiló la APK. | `[RELLENAR: resultado al probarlo con un dispositivo Bluetooth real]` |
+| 4. `[RELLENAR]` | | | |
 
 **Reflexión.** La IA puede preparar el método, los instrumentos y el cálculo (por ejemplo, la fórmula del SUS), pero **no puede hacer la evaluación**: no observa a un participante dudar, no nota una vibración y no sabe si un mensaje se entiende. Por eso los resultados se dejan vacíos hasta tener datos reales, y cualquier cifra de este documento debe poder rastrearse a un registro del panel. `[RELLENAR: reflexión propia del equipo]`
 

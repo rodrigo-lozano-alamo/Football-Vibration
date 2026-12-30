@@ -64,11 +64,63 @@
     return ms.map(function (valor, i) { return i % 2 === 0 ? Math.round(valor * 1.5) : valor; });
   };
 
-  /* Emite un patrón.
+  /* ---------- Cola de patrones ----------
+     El motor de vibración solo reproduce un patrón a la vez: el nuevo corta al anterior. Si en la misma consulta
+     llegaban dos jugadas (o el usuario tocaba un botón), el primer patrón quedaba a medias y no se reconocía.
+     Ahora los eventos esperan su turno, con una pausa que los separa (evaluación de expertos, Práctica 3). */
+  var PAUSA_ENTRE_PATRONES = 500;
+  var cola = [];
+  var temporizador = null;
+  var ocupadoHasta = 0;
+  var enCurso = null;
+
+  function ocupado() { return Date.now() < ocupadoHasta; }
+
+  function programarCola() {
+    window.clearTimeout(temporizador);
+    if (!cola.length) return;
+    temporizador = window.setTimeout(function () {
+      if (ocupado()) { programarCola(); return; }
+      var sig = cola.shift();
+      // Se vuelve a comprobar todo: mientras esperaba, el usuario puede haber pausado las vibraciones.
+      emitir(sig.clave, sig.origen);
+      programarCola();
+    }, Math.max(0, ocupadoHasta - Date.now()));
+  }
+
+  /* Olvida los patrones que esperan (al terminar o cerrar el partido). */
+  FV.vaciarVibraciones = function () { window.clearTimeout(temporizador); cola = []; };
+
+  /* Emite un patrón, o lo pone a la cola si hay otro sonando.
+     inmediata: lo ha pedido el usuario («Repetir último evento»), así que no espera. */
+  FV.vibrar = function (clave, origen, inmediata) {
+    var esEvento = (FV.PATRONES[clave].deportivo && origen !== 'practica') || clave === 'tecnico';
+    if (ocupado() && !inmediata) {
+      // Un toque de confirmación no puede cortar un evento: la acción ya se confirma con voz y texto.
+      if (clave === 'confirmacion') return false;
+      // El aviso técnico sale a la vez del móvil y del accesorio: es un único aviso, no dos seguidos.
+      if (clave === 'tecnico' && enCurso === 'tecnico') return true;
+      if (esEvento) {
+        if (!puedeEmitir(clave, origen)) return false;
+        cola.push({ clave: clave, origen: origen });
+        programarCola();
+        return true;
+      }
+    }
+    return emitir(clave, origen);
+  };
+
+  function puedeEmitir(clave, origen) {
+    var s = FV.sesion;
+    if (origen === 'accesorio' && !s.soloMovil && s.accesorio !== 'conectado') return false;
+    return !(FV.PATRONES[clave].deportivo && s.vibracionesPausa && origen !== 'practica');
+  }
+
+  /* Emite un patrón al momento.
      origen: 'accesorio' | 'movil' | 'auto' (accesorio si está conectado; si no, móvil).
      Devuelve true si se ha emitido.
      En el prototipo el móvil reproduce también los patrones del accesorio, porque no hay hardware. */
-  FV.vibrar = function (clave, origen) {
+  function emitir(clave, origen) {
     var patron = FV.PATRONES[clave];
     var s = FV.sesion;
     var conectado = s.accesorio === 'conectado';
@@ -85,6 +137,8 @@
     if (origen === 'practica') origen = conectado ? 'accesorio' : 'movil';
 
     var ms = FV.patronMs(clave);
+    enCurso = clave;
+    ocupadoHasta = Date.now() + ms.reduce(function (a, b) { return a + b; }, 0) + (clave === 'confirmacion' ? 0 : PAUSA_ENTRE_PATRONES);
     var nota = null;
     if (FV.nativo && FV.nativo.disponible) {
       /* App Android: vibración nativa con intensidad real. Los eventos usan la intensidad elegida por el usuario
@@ -107,5 +161,5 @@
     FV.sim.registrar(origen, patron.nombre, ms, nota);
     if (!conSonido) FV.sim.sonar(ms);   // apoyo sonoro opcional de las herramientas de prueba
     return true;
-  };
+  }
 })(window.FV);

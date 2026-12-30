@@ -33,10 +33,22 @@
   FV.volver = function () {
     var pantalla = FV.pantallas[actual.nombre];
     // Una pantalla puede frenar la salida (p. ej. cambios sin guardar).
-    if (pantalla.antesDeVolver && pantalla.antesDeVolver(actual.params) === false) return;
+    if (pantalla.antesDeVolver && pantalla.antesDeVolver(actual.params, FV.volver) === false) return;
     salir();
     actual = pila.pop() || { nombre: 'inicio', params: {} };
     pintar(true);
+  };
+
+  /* Salida directa desde cualquier pantalla interior (evaluación de expertos: había que pulsar «Volver» varias veces).
+     Con un partido en seguimiento lleva al partido: ir a Inicio lo dejaría en marcha sin forma de volver a él. */
+  function destinoDirecto() {
+    var e = FV.partido.e;
+    return !e ? 'inicio' : e.finalizado ? 'final' : 'partido';
+  }
+  FV.irDirecto = function () {
+    var pantalla = FV.pantallas[actual.nombre];
+    if (pantalla.antesDeVolver && pantalla.antesDeVolver(actual.params, FV.irDirecto) === false) return;
+    FV.ir(destinoDirecto(), {}, { raiz: true });
   };
 
   /* Vuelve a pintar la pantalla actual. «foco» es el selector del elemento que debe recibir el foco. */
@@ -69,6 +81,9 @@
     // Los botones de la barra no cambian de sitio: si no aplican, se ocultan conservando el hueco.
     $('#btn-volver').classList.toggle('invisible', !pantalla.volver);
     $('#btn-estado').classList.toggle('invisible', pantalla.estado === false);
+    // Sin perfil todavía no hay Inicio al que ir (primer cuestionario).
+    $('#btn-inicio').classList.toggle('invisible', !pantalla.volver || !FV.prefs.perfil);
+    $('#btn-inicio').textContent = destinoDirecto() === 'inicio' ? 'Inicio' : 'Partido';
 
     if (entrando) {
       // Las confirmaciones de la pantalla anterior ya no aplican: se borran para no dejar texto antiguo.
@@ -106,6 +121,7 @@
       accion(evento.target.dataset.form, evento.target);
     });
     $('#btn-volver').addEventListener('click', FV.volver);
+    $('#btn-inicio').addEventListener('click', FV.irDirecto);
     $('#btn-estado').addEventListener('click', function () {
       if (actual.nombre !== 'estado') FV.ir('estado');
     });

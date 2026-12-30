@@ -37,7 +37,9 @@
   --exterior: #e4eae4;         /* fondo alrededor del marco en escritorio */
   --grosor: 2px;
 }
-/* Tema de alto contraste (perfil de baja visión): negro, blanco y amarillo, sin tonos intermedios. */
+/* Tema de alto contraste (perfil de baja visión): negro, blanco y amarillo.
+   El gris solo se usa en el canto de los botones y en el borde de los bloques informativos: así un botón
+   (borde blanco y canto) no se confunde con un texto enmarcado (evaluación de expertos). */
 [data-tema="contraste"] {
   --fondo: #000000;
   --superficie: #000000;
@@ -46,13 +48,13 @@
   --primario: #ffd400;
   --sobre-primario: #000000;
   --borde: #ffffff;
-  --borde-suave: #ffffff;
+  --borde-suave: #8c8c8c;
   --error: #ff8a80;
   --ok: #7cfc9a;
   --foco: #00e5ff;
   --acento: #ffd400;
-  --relieve: transparent;
-  --relieve-suave: transparent;
+  --relieve: #a38800;
+  --relieve-suave: #a6a6a6;
   --tablero-fondo: #000000;
   --tablero-texto: #ffffff;
   --tablero-borde: #ffd400;
@@ -122,7 +124,7 @@ main { display: flex; flex-direction: column; gap: 1rem; flex: 1; }
 }
 
 /* ---------- Barra superior ---------- */
-.barra { position: relative; display: flex; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.barra { position: relative; display: flex; justify-content: space-between; gap: 0.375rem; flex-wrap: wrap; }
 .btn-barra {
   min-width: 3rem; min-height: 3rem; padding: 0.5rem 1rem;
   background: var(--superficie); color: var(--texto);
@@ -130,6 +132,14 @@ main { display: flex; flex-direction: column; gap: 1rem; flex: 1; }
   font: inherit; font-weight: 700; cursor: pointer;
   box-shadow: 0 2px 0 var(--relieve-suave);
 }
+/* Tres botones en una sola línea: con poco ancho o letra grande se reduce el margen interior y después se quitan
+   los símbolos decorativos, nunca el texto. «em» tiene en cuenta el tamaño de letra elegido. */
+.barra { container-type: inline-size; }
+#btn-estado { margin-left: auto; }   /* si aun así no cupieran (zoom al 200 %), «Estado» sigue a la derecha */
+@container (max-width: 20em) { .btn-barra { padding-left: 0.625rem; padding-right: 0.625rem; } }
+@container (max-width: 16em) { .btn-barra > [aria-hidden] { display: none; } }
+/* Con «Muy grande» la letra de la barra es algo menor que la del resto (24 px) para que los tres botones quepan en una línea. */
+@container (max-width: 15em) { .btn-barra { padding-left: 0.25rem; padding-right: 0.25rem; font-size: 1rem; } }
 /* visibility:hidden conserva el hueco (posiciones fijas) y saca el botón del orden de foco. */
 .invisible { visibility: hidden; }
 /* La marca ocupa el hueco de «Volver» cuando ese botón no aplica. No desplaza nada: está superpuesta. */
@@ -316,6 +326,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.75); }
 .sim-para { font-weight: 400; }
 #sim-diagnostico:not(:empty) { border-left: 0.375rem solid var(--borde); padding: 0.5rem 0.75rem; font-weight: 700; }
 .nota { font-size: 1rem; }
+a.btn { text-decoration: none; }
+.etiqueta-campo { font-weight: 700; }
+#reales { display: flex; flex-direction: column; gap: 0.75rem; }
+/* Lista desplegable nativa (filtro por competición). */
+.campo-lista { width: 100%; min-height: 3.5rem; padding: 0.5rem 1rem; font: inherit; border: var(--grosor) solid var(--borde); border-radius: 0.875rem; background: var(--superficie); color: var(--texto); }
 
 /* ---------- Iteración 3 (Práctica 3) ---------- */
 /* Botón «Siguiente» del cuestionario pegado a las opciones: alcanzable con el pulgar (feedback P2). */

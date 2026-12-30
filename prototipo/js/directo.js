@@ -41,6 +41,31 @@
     return m ? parseInt(m[1], 10) : 0;
   }
 
+  /* Minutos de añadido: «90'+4'» → 4; «78'» → 0. */
+  function anadidoDe(texto) {
+    var m = String(texto || '').match(/\+\s*(\d+)/);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
+  /* Avanza el reloj del partido, nunca hacia atrás. El 45+3 va antes que el 46. */
+  function avanzar(e, min, anadido) {
+    if (min > e.min || (min === e.min && anadido > e.anadido)) { e.min = min; e.anadido = anadido; }
+  }
+
+  /* Parte del partido a la que pertenece un minuto: 1, 2, o 3 y 4 en la prórroga. */
+  function parteDe(min) { return min <= 45 ? 1 : min <= 90 ? 2 : min <= 105 ? 3 : 4; }
+
+  /* Momento del partido. ESPN no siempre usa los mismos nombres: según la competición, un partido en juego es
+     «STATUS_FIRST_HALF» o «STATUS_IN_PROGRESS», así que se decide con el estado general y la parte. */
+  function faseDe(status) {
+    if (status.type.state === 'pre') return 'previa';
+    if (status.type.state === 'post' || status.type.completed) return 'final';
+    if (status.type.name === 'STATUS_HALFTIME') return 'descanso';
+    if (status.type.name === 'STATUS_FIRST_HALF') return 'parte-1';
+    if (status.type.name === 'STATUS_SECOND_HALF') return 'parte-2';
+    return 'parte-' + (status.period || parteDe(minutoDe(status.displayClock)));
+  }
+
   /* Estado del partido según ESPN: pre (no ha empezado), in (en juego) o post (terminado). */
   function convertir(ev, liga) {
     var c = ev.competitions[0];
@@ -56,6 +81,7 @@
       estado: estado,
       estadoNombre: c.status.type.name,
       minutoInicial: estado === 'in' ? Math.max(1, minutoDe(c.status.displayClock)) : 0,
+      anadidoInicial: estado === 'in' ? anadidoDe(c.status.displayClock) : 0,
       marcadorInicial: [parseInt(local.score, 10) || 0, parseInt(visit.score, 10) || 0],
       alineaciones: null,
       eventos: []
@@ -107,7 +133,7 @@
     var equipo = nombreEquipo(p, play);
     var quien = jugador(play);
     var min = minutoDe(play.clock && play.clock.displayValue);
-    var ev = { min: min, id: play.id, equipo: equipo };
+    var ev = { min: min, anadido: anadidoDe(play.clock && play.clock.displayValue), id: play.id, equipo: equipo };
     if (play.fieldPositionX != null && play.fieldPositionY != null) ev.balon = [Math.round(play.fieldPositionX), Math.round(play.fieldPositionY)];
     var marc = p.local + ' ' + marcador[0] + ', ' + p.visitante + ' ' + marcador[1] + '.';
 
@@ -118,8 +144,13 @@
     } else if (tipo.indexOf('goal') !== -1 || tipo === 'penalty---scored') {
       ev.tipo = 'gol';
       ev.marcador = marcador.slice();
-      ev.corto = 'Gol' + del(equipo) + '. ' + marc;
-      ev.largo = 'Gol' + (quien ? ' de ' + quien : '') + (equipo ? ', del ' + equipo : '') + (tipo.indexOf('own') !== -1 ? ' (en propia puerta)' : '') + '. ' + marc;
+      ev.autor = quien;
+      /* En propia puerta, ESPN da el equipo que SUMA el gol y el jugador que lo marca, que es del rival:
+         decir «Gol de X, del [equipo]» lo pondría en el equipo equivocado. */
+      if (tipo.indexOf('own') !== -1) ev.largo = 'Gol' + del(equipo) + ', en propia puerta' + (quien ? ' de ' + quien : '') + '. ' + marc;
+      else ev.largo = 'Gol' + (quien ? ' de ' + quien + (equipo ? ',' : '') : '') + del(equipo) + '. ' + marc;
+      // Quién marca se dice en todos los niveles, también en «Mínima» (evaluación de expertos).
+      ev.corto = ev.largo;
     } else if (tipo.indexOf('penalty') !== -1 && !/saved|missed|hits/i.test(texto + tipo)) {
       ev.tipo = 'penalti';
       ev.corto = 'Penalti a favor' + del(equipo) + '.';
@@ -177,7 +208,7 @@
     p.nombresLargos[visit.team.displayName] = p.visitante;
     if (!p.alineaciones) p.alineaciones = alineaciones(d) || { local: 'Alineaciones todavía no disponibles.', visitante: '' };
 
-    var estado = comp.status.type.name;
+    var fase = faseDe(comp.status);
     var marcador = [parseInt(local.score, 10) || 0, parseInt(visit.score, 10) || 0];
     var vistos = e.vistos || (e.vistos = {});
 
@@ -187,41 +218,75 @@
       var t = play.type && play.type.type || '';
       return (/goal/.test(t) || t === 'penalty---scored') && !/disallowed|no goal|ruled out/i.test(play.text || '');
     }
+
+    /* Minutos de descuento que anuncia el cuarto árbitro. Llega como comentario, sin jugada asociada. */
+    function descuento(c) {
+      var m = String(c.text || '').match(/announced (\d+) minutes? of added time/i);
+      if (!m) return;
+      var min = minutoDe(c.time && c.time.displayValue);
+      var clave = 'descuento-' + parteDe(min);
+      if (vistos[clave]) return;
+      vistos[clave] = true;
+      var minutos = parseInt(m[1], 10);
+      if (!minutos) return;
+      e.descuento = { parte: parteDe(min), minutos: minutos };
+      if (silencioso) return;
+      avanzar(e, min, anadidoDe(c.time.displayValue));
+      P.procesar({ tipo: 'descuento', minutos: minutos });
+    }
+
+    /* A veces el gol llega antes que el nombre del goleador: se avisa del gol al momento y del autor en cuanto se sabe. */
+    var sinAutor = e.sinAutor || (e.sinAutor = {});
+    function completarGol(play) {
+      var ev = sinAutor[play.id];
+      delete sinAutor[play.id];
+      var completo = traducir(p, play, ev.marcador, (play.text || ''));
+      if (!completo || completo.tipo !== 'gol') return;
+      ev.autor = completo.autor; ev.largo = completo.largo; ev.corto = completo.corto;
+      if (!silencioso) P.procesar({ tipo: 'autor-gol', id: ev.id, texto: completo.largo });
+    }
+
     (d.commentary || []).forEach(function (c) {
       var play = c.play;
-      if (!play) return;
+      if (!play) { descuento(c); return; }
       var gol = esGol(play);
       if (gol) cuenta[nombreEquipo(p, play) === p.visitante ? 1 : 0] += 1;
+      if (gol && sinAutor[play.id] && jugador(play)) completarGol(play);
       if (!play.id || vistos[play.id]) return;
       vistos[play.id] = true;
       var esGolNuevo = gol;
       var ev = traducir(p, play, esGolNuevo ? cuenta : marcador, (c.text || '') + ' ' + (play.text || ''));
       if (!ev) return;
+      /* Un gol anulado por el VAR llega en dos jugadas («gol anulado» y «decisión del VAR»): se avisa una sola vez. */
+      if (ev.tipo === 'golAnulado' && p.eventos.some(function (x) {
+        return x.tipo === 'golAnulado' && x.equipo === ev.equipo && Math.abs(x.min - ev.min) <= 3;
+      })) return;
+      if (ev.tipo === 'gol' && !ev.autor) sinAutor[play.id] = ev;
       p.eventos.push(ev);
       if (silencioso) { if (ev.balon) e.balon = ev.balon; return; }
-      e.min = Math.max(e.min, ev.min);
+      avanzar(e, ev.min, ev.anadido);
       e.marcador = esGolNuevo ? cuenta.slice() : e.marcador;
       P.procesar(ev);
     });
 
-    e.min = Math.max(e.min, minutoDe(comp.status.displayClock));
+    avanzar(e, minutoDe(comp.status.displayClock), anadidoDe(comp.status.displayClock));
     e.marcador = marcador;
 
     /* Cambios de estado del partido: inicio, descanso, segunda parte y final. */
-    var antes = e.estadoReal;
-    e.estadoReal = estado;
-    if (!silencioso && antes && antes !== estado) {
-      if (antes === 'STATUS_SCHEDULED' && estado === 'STATUS_FIRST_HALF') P.procesar({ tipo: 'inicio', min: 1 });
-      else if (estado === 'STATUS_HALFTIME') P.procesar({ tipo: 'descanso', min: e.min });
-      else if (antes === 'STATUS_HALFTIME' && estado === 'STATUS_SECOND_HALF') P.procesar({ tipo: 'segunda-parte', min: 46 });
+    var antes = e.fase;
+    e.fase = fase;
+    e.enDescanso = fase === 'descanso';
+    if (fase.indexOf('parte-') === 0) e.parte = parseInt(fase.slice(6), 10);
+    if (!silencioso && antes && antes !== fase) {
+      if (antes === 'previa' && fase === 'parte-1') P.procesar({ tipo: 'inicio' });
+      else if (fase === 'descanso') P.procesar({ tipo: 'descanso' });
+      else if (antes !== 'previa' && fase === 'parte-2') P.procesar({ tipo: 'segunda-parte' });
     }
-    if (estado === 'STATUS_HALFTIME') e.enDescanso = true;
-    if (estado === 'STATUS_SECOND_HALF') { e.parte = 2; e.enDescanso = false; }
-    if (comp.status.type.state === 'post' || comp.status.type.completed) {
+    if (fase === 'final') {
       if (!silencioso || !e.finalizado) { P.procesar({ tipo: 'final', min: e.min }); detener(); }
       return;
     }
-    e.sinEmpezar = comp.status.type.state === 'pre';
+    e.sinEmpezar = fase === 'previa';
 
     // Batería real del accesorio: se vuelve a leer cada 5 minutos de partido (si el dispositivo la ofrece).
     if (FV.sesion.dispositivo && FV.sesion.bateria != null && (e.minBateria === undefined || e.min - e.minBateria >= 5)) {
@@ -232,7 +297,7 @@
       });
     }
 
-    if (e.internet) { e.minMostrado = e.min; e.marcadorMostrado = e.marcador.slice(); }
+    if (e.internet) { e.minMostrado = e.min; e.anadidoMostrado = e.anadido; e.marcadorMostrado = e.marcador.slice(); }
     FV.sim.actualizar();
     FV.alCambiarPartido();
   }
@@ -247,8 +312,9 @@
       .then(function (d) {
         fallos = 0;
         var volvia = !e.internet;
-        if (volvia) P.recuperarInternet();   // anuncia el marcador actual una sola vez
         aplicar(d, primera || volvia);
+        // Después de aplicar los datos nuevos: así se anuncia el marcador actual y no el de antes del corte.
+        if (volvia) P.recuperarInternet();
       })
       .catch(function () {
         fallos += 1;

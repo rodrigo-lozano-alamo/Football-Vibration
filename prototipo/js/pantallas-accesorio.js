@@ -237,6 +237,12 @@
     FV.avisar(nombre + ' ' + nuevo + ' de 5.');
   }
 
+  function guardarAjustes(salir) {
+    copiaAjustes = null;
+    salir();
+    FV.guardar('Ajustes guardados.');
+  }
+
   FV.pantallas.vibracion = {
     titulo: 'Vibración y narración',
     volver: true,
@@ -270,14 +276,14 @@
       }
     },
     /* Salir sin guardar: se pregunta antes de perder los cambios (T3). */
-    antesDeVolver: function () {
+    antesDeVolver: function (p, salir) {
       if (!hayCambios()) { copiaAjustes = null; return true; }
       FV.dialogo('Tienes cambios sin guardar', '¿Qué quieres hacer con los cambios?', [
-        { texto: 'Guardar', principal: true, accion: function () { FV.pantallas.vibracion.acciones.guardar(); } },
+        { texto: 'Guardar', principal: true, accion: function () { guardarAjustes(salir); } },
         { texto: 'Descartar', accion: function () {
           CAMPOS.forEach(function (c) { FV.prefs[c] = copiaAjustes[c]; });
           copiaAjustes = null;
-          FV.volver();
+          salir();
           FV.avisar('Cambios descartados.');
         } },
         { texto: 'Seguir editando' }
@@ -312,11 +318,7 @@
         FV.avisar('Nivel de narración: ' + campo.value.replace('minima', 'mínima') + '.');
       },
       practica: function () { FV.ir('practica', { modo: 'aprender' }); },
-      guardar: function () {
-        copiaAjustes = null;
-        FV.volver();
-        FV.guardar('Ajustes guardados.');
-      }
+      guardar: function () { guardarAjustes(FV.volver); }
     }
   };
 
@@ -443,7 +445,7 @@
       filas.push('Narración: ' + (s.narracionPausa ? '<span aria-hidden="true">⏸</span> en pausa' : 'activa'));
       if (!e) filas.push('Datos del partido: no hay ningún partido en seguimiento');
       else if (e.finalizado) filas.push('Datos del partido: partido terminado');
-      else if (e.internet) filas.push('Datos del partido: ' + ui.estado(true, 'en directo, minuto ' + e.minMostrado));
+      else if (e.internet) filas.push('Datos del partido: ' + ui.estado(true, 'en directo, minuto ' + FV.partido.minutoTexto()));
       else filas.push('Datos del partido: ' + ui.estado(false, 'sin actualizar desde el minuto ' + e.sinActualizarDesde));
 
       var botones = '';

@@ -15,6 +15,11 @@
     return e.p.local + ' ' + marcador[0] + ', ' + e.p.visitante + ' ' + marcador[1];
   };
 
+  /* Minuto con el añadido: «90+4». Sin él, el descuento parecía un reloj parado en el 45 o en el 90. */
+  function minuto(min, anadido) { return anadido ? min + '+' + anadido : String(min); }
+  P.minutoTexto = function () { return minuto(P.e.minMostrado, P.e.anadidoMostrado); };
+  P.minutoDe = function (ev) { return minuto(ev.min, ev.anadido); };
+
   /* Hacia qué lado ataca cada equipo: la API no lo indica, así que la app no lo dice
      (mejor callar que dar una indicación que puede ser falsa). Se deja el gancho por si una fuente futura lo da. */
   P.textoAtaque = function () { return ''; };
@@ -29,8 +34,11 @@
     P.e = {
       p: p,
       min: min,                       // minuto real del partido
+      anadido: p.anadidoInicial || 0, // minutos de descuento jugados (el 4 de «90+4»)
+      descuento: null,                // { parte, minutos } anunciado por el árbitro
       marcador: marcador,             // marcador real
       minMostrado: min,               // lo que ve el usuario (se congela sin internet)
+      anadidoMostrado: p.anadidoInicial || 0,
       marcadorMostrado: marcador.slice(),
       parte: min >= 46 ? 2 : 1,
       enDescanso: false,
@@ -49,6 +57,7 @@
   P.detener = function () {
     if (FV.directo) FV.directo.detener();
     if (FV.nativo) FV.nativo.pantallaEncendida(false);
+    FV.vaciarVibraciones();
     P.e = null;
   };
 
@@ -69,6 +78,7 @@
       e.finalizado = true;
       if (FV.directo) FV.directo.detener();
       e.minMostrado = e.min;
+      e.anadidoMostrado = e.anadido;
       e.marcadorMostrado = e.marcador.slice();
       FV.detenerLectura(true);
       // El final se anuncia por voz y texto, sin patrón de vibración.
@@ -90,20 +100,27 @@
       if (FV.prefs.narracion === 'detallada' && !FV.lecturaActiva()) FV.narrar(ev.largo);
     } else if (ev.tipo === 'inicio') {
       e.sinEmpezar = false;
-      e.ultimo = { texto: ('Empieza el partido. ' + P.textoAtaque()).trim(), min: e.min };
+      e.ultimo = { texto: ('Empieza el partido. ' + P.textoAtaque()).trim(), min: minuto(e.min, e.anadido) };
       FV.vibrar('confirmacion', 'movil');
       FV.narrar(e.ultimo.texto);
     } else if (ev.tipo === 'descanso') {
       e.enDescanso = true;
-      e.ultimo = { texto: 'Descanso. ' + P.marcadorTexto(e.marcador) + '.', min: e.min };
+      e.ultimo = { texto: 'Descanso. ' + P.marcadorTexto(e.marcador) + '.', min: minuto(e.min, e.anadido) };
       FV.narrar(e.ultimo.texto);
     } else if (ev.tipo === 'segunda-parte') {
       // Aviso de cambio de campo: evita que el usuario siga el balón con el mapa mental al revés (T5).
       e.enDescanso = false;
       e.parte = 2;
-      e.ultimo = { texto: ('Empieza la segunda parte. ' + P.textoAtaque()).trim(), min: e.min };
+      e.ultimo = { texto: ('Empieza la segunda parte. ' + P.textoAtaque()).trim(), min: minuto(e.min, e.anadido) };
       FV.vibrar('confirmacion', 'movil');
       FV.narrar(e.ultimo.texto);
+    } else if (ev.tipo === 'descuento') {
+      // Se dice en todos los niveles: saber cuánto queda es básico para seguir el final de cada parte.
+      FV.narrar('Descuento: ' + (ev.minutos === 1 ? '1 minuto añadido.' : ev.minutos + ' minutos añadidos.'));
+    } else if (ev.tipo === 'autor-gol') {
+      // El gol ya vibró: solo se completa el texto, sin repetir el patrón.
+      if (e.ultimo && e.ultimo.id === ev.id) e.ultimo.texto = ev.texto;
+      FV.narrar(ev.texto);
     }
   }
 
@@ -114,7 +131,7 @@
     var e = P.e;
     var texto = FV.prefs.narracion === 'minima' ? ev.corto : ev.largo;
     FV.vibrar(ev.tipo, 'accesorio');
-    e.ultimo = { tipo: ev.tipo, texto: texto, min: e.min };
+    e.ultimo = { id: ev.id, tipo: ev.tipo, texto: texto, min: ev.min == null ? minuto(e.min, e.anadido) : P.minutoDe(ev) };
 
     var dicho = texto;
     // Si las vibraciones están en pausa, se recuerda en cada evento (T7).
@@ -140,7 +157,7 @@
   P.repetir = function () {
     var e = P.e;
     if (!e || !e.ultimo) { FV.avisar('Aún no hay ningún evento.'); return; }
-    if (e.ultimo.tipo) FV.vibrar(e.ultimo.tipo, 'accesorio');
+    if (e.ultimo.tipo) FV.vibrar(e.ultimo.tipo, 'accesorio', true);
     FV.narrar('Repetición: ' + minuscula(e.ultimo.texto));
   };
 
@@ -150,7 +167,7 @@
     var frases = ['Resumen.'];
     e.p.eventos.forEach(function (ev) {
       if (ev.min <= e.minMostrado && ['gol', 'golAnulado', 'penalti'].indexOf(ev.tipo) !== -1) {
-        frases.push('Minuto ' + ev.min + ': ' + minuscula(ev.largo));
+        frases.push('Minuto ' + P.minutoDe(ev) + ': ' + minuscula(ev.largo));
       }
     });
     if (frases.length === 1) frases.push('Todavía no ha habido goles ni penaltis.');
@@ -163,7 +180,7 @@
     var e = P.e;
     if (!e || !e.internet || e.finalizado) return;
     e.internet = false;
-    e.sinActualizarDesde = e.minMostrado;
+    e.sinActualizarDesde = P.minutoTexto();
     FV.detenerLectura();
 
     /* El aviso sale SIEMPRE del móvil: vibración + voz + texto (R9.5.2).
@@ -173,7 +190,7 @@
     if (conectado) FV.vibrar('tecnico', 'accesorio');
 
     FV.mostrarAviso(
-      'Sin conexión a internet. Los datos del partido no se están actualizando. Intentando reconectar.' +
+      'Sin conexión a internet: el partido no se actualiza. Comprueba que tienes wifi o datos móviles y que el modo avión está apagado. Sigo intentando reconectar.' +
         (conectado ? ' El accesorio sigue conectado.' : ''),
       [
         { texto: 'Reintentar', principal: true, accion: P.reintentar },
@@ -187,7 +204,7 @@
   P.reintentar = function () {
     // Se vuelve a pedir el partido al momento.
     if (P.e) FV.directo.consultarYa();
-    if (P.e && !P.e.internet) FV.avisar('Todavía sin conexión. Sigo intentándolo; te avisaré cuando vuelva.');
+    if (P.e && !P.e.internet) FV.avisar('Todavía sin conexión. Comprueba el wifi o los datos móviles. Sigo intentándolo; te avisaré cuando vuelva.');
   };
 
   P.recuperarInternet = function () {
@@ -196,11 +213,12 @@
     e.internet = true;
     e.sinActualizarDesde = null;
     e.minMostrado = e.min;
+    e.anadidoMostrado = e.anadido;
     e.marcadorMostrado = e.marcador.slice();
     // Sin patrones atrasados: una sola confirmación y el estado actual.
     FV.vibrar('confirmacion', 'movil');
     FV.mostrarAviso(
-      'Conexión recuperada. Marcador: ' + P.marcadorTexto(e.marcador) + ', minuto ' + e.min + '.',
+      'Conexión recuperada. Marcador: ' + P.marcadorTexto(e.marcador) + ', minuto ' + P.minutoTexto() + '.',
       [{ texto: 'Cerrar aviso', accion: FV.cerrarAviso }],
       'recuperado'
     );
@@ -251,7 +269,7 @@
       botones.push({ texto: 'Cerrar aviso', accion: FV.cerrarAviso });
     }
     FV.mostrarAviso(
-      'El accesorio se ha desconectado.' + (enPartido ? ' Seguirás oyendo la narración.' : ''),
+      'El accesorio se ha desconectado. Comprueba que está encendido, con batería y cerca del móvil, y vuelve a conectarlo.' + (enPartido ? ' Seguirás oyendo la narración.' : ''),
       botones, 'fallo'
     );
     FV.sim.actualizar();

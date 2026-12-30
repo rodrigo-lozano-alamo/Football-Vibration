@@ -179,6 +179,9 @@
   /* ---------- P17 Configuración (separada de los controles rápidos, R9.2.4) ---------- */
   var NIVEL = { minima: 'mínima', normal: 'normal', detallada: 'detallada' };
 
+  /* Cuestionario posterior al uso: es la vía para enviar opiniones al equipo. Se abre en el navegador. */
+  var URL_SUGERENCIAS = 'https://docs.google.com/forms/d/e/1FAIpQLSd9z4aBBpE3aPjTcZf_t5iWUfAyxwEzCLPK9Xa24nY7Y_-byw/viewform';
+
   FV.pantallas.config = {
     titulo: 'Configuración',
     volver: true,
@@ -193,6 +196,7 @@
         fila('Practicar patrones', p.ultimaPractica ? 'Última práctica: ' + FV.escapar(p.ultimaPractica) : 'Aún sin practicar', 'practica') +
         fila('Accesorio', p.emparejado ? FV.escapar(p.emparejado) : 'Ninguno emparejado', 'accesorio') +
         fila('Repetir el cuestionario', 'Sustituye tu perfil actual', 'repetir') +
+        '<a class="btn" href="' + URL_SUGERENCIAS + '" target="_blank" rel="noopener">Enviar sugerencias<small>Abre un cuestionario en el navegador</small></a>' +
         '</div>';
     },
     // Si se llega aquí tras guardar el perfil (raíz), «Volver» lleva a Inicio.

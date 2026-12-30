@@ -34,7 +34,7 @@
   /* ---------- Partidos reales (P3) ---------- */
   function estadoReal(p) {
     var m = p.marcadorInicial[0] + ' a ' + p.marcadorInicial[1];
-    if (p.estado === 'in') return 'En juego, minuto ' + p.minutoInicial + ', van ' + m;
+    if (p.estado === 'in') return 'En juego, minuto ' + P.minutoDe({ min: p.minutoInicial, anadido: p.anadidoInicial }) + ', van ' + m;
     if (p.estado === 'post') return 'Terminado: ' + m;
     return 'Hoy a las ' + p.hora + ', aún no ha empezado';
   }
@@ -42,6 +42,21 @@
   function botonReal(p) {
     return ui.boton(FV.escapar(p.local) + ' contra ' + FV.escapar(p.visitante) + '<small>' + FV.escapar(estadoReal(p)) + '</small>',
       'elegir', 'grande', 'data-id="' + p.id + '"');
+  }
+
+  /* Filtro por competición (evaluación de expertos). <select> nativo: el móvil abre su propia lista, grande
+     y accesible con el lector de pantalla. Se recuerda al volver de «Confirmar partido». */
+  var filtro = '';
+
+  function htmlFiltro(ligas) {
+    if (ligas.indexOf(filtro) === -1) filtro = '';
+    if (ligas.length < 2) return '';
+    return '<label for="filtro-liga" class="etiqueta-campo">Competición</label>' +
+      '<select id="filtro-liga" class="campo-lista" data-cambio="filtrar">' +
+      '<option value="">Todas las competiciones</option>' +
+      ligas.map(function (l) {
+        return '<option value="' + FV.escapar(l) + '"' + (l === filtro ? ' selected' : '') + '>' + FV.escapar(l) + '</option>';
+      }).join('') + '</select>';
   }
 
   /* Lista de partidos reales agrupada por competición. Los del equipo del usuario van primero. */
@@ -55,17 +70,27 @@
         ui.boton('Volver a buscar', 'cargarReales');
     }
     if (!D.partidos.length) return '<p class="bloque">Hoy no hay partidos en las competiciones que seguimos.</p>';
-    var equipo = (FV.prefs.equipo || '').toLowerCase();
-    var html = '';
-    var mios = equipo ? D.partidos.filter(function (p) { return p.local.toLowerCase() === equipo || p.visitante.toLowerCase() === equipo; }) : [];
-    if (mios.length) html += '<h3>Partidos de tu equipo</h3><div class="pila">' + mios.map(botonReal).join('') + '</div>';
     var ligas = [];
     D.partidos.forEach(function (p) { if (ligas.indexOf(p.ligaNombre) === -1) ligas.push(p.ligaNombre); });
+    return htmlFiltro(ligas) + '<div id="lista-partidos" class="pila">' + htmlLista(ligas) + '</div>' +
+      '<p class="nota">Datos en directo de ESPN. La app los consulta cada 15 segundos.</p>';
+  }
+
+  function visibles() {
+    return FV.directo.partidos.filter(function (p) { return !filtro || p.ligaNombre === filtro; });
+  }
+
+  function htmlLista(ligas) {
+    var partidos = visibles();
+    var equipo = (FV.prefs.equipo || '').toLowerCase();
+    var html = '';
+    var mios = equipo ? partidos.filter(function (p) { return p.local.toLowerCase() === equipo || p.visitante.toLowerCase() === equipo; }) : [];
+    if (mios.length) html += '<h3>Partidos de tu equipo</h3><div class="pila">' + mios.map(botonReal).join('') + '</div>';
     ligas.forEach(function (liga) {
-      html += '<h3>' + FV.escapar(liga) + '</h3><div class="pila">' +
-        D.partidos.filter(function (p) { return p.ligaNombre === liga && mios.indexOf(p) === -1; }).map(botonReal).join('') + '</div>';
+      var suyos = partidos.filter(function (p) { return p.ligaNombre === liga && mios.indexOf(p) === -1; });
+      if (suyos.length) html += '<h3>' + FV.escapar(liga) + '</h3><div class="pila">' + suyos.map(botonReal).join('') + '</div>';
     });
-    return html + '<p class="nota">Datos en directo de ESPN. La app los consulta cada 15 segundos.</p>';
+    return html;
   }
 
   /* Pide los partidos y repinta solo la zona de la lista: no se mueve el foco ni se relee la pantalla. */
@@ -96,7 +121,7 @@
           ui.grupo({ nombre: 'equipo', leyenda: '¿Con qué equipo vas?', obligatorio: true,
             valor: FV.prefs.equipo === partido.local ? 'local' : FV.prefs.equipo === partido.visitante ? 'visitante' : null,
             opciones: [['local', FV.escapar(partido.local)], ['visitante', FV.escapar(partido.visitante)], ['ninguno', 'Ninguno']] }) +
-          '<div class="acciones">' + ui.boton('Elegir otro', 'otro') +
+          '<div class="acciones">' + ui.boton('Elegir otro partido', 'otro') +
           '<button type="submit" class="btn principal">Confirmar partido</button></div></form>';
       }
       // Cada partido es un botón con los equipos, la hora y el estado en texto (sin escudos ni colores).
@@ -114,6 +139,14 @@
     },
     acciones: {
       cargarReales: function () { cargarReales(); },
+      // Solo se repinta la lista: el foco se queda en el filtro.
+      filtrar: function (campo) {
+        filtro = campo.value;
+        var n = visibles().length;
+        var ligas = Array.prototype.map.call(campo.options, function (o) { return o.value; }).filter(Boolean);
+        el('lista-partidos').innerHTML = htmlLista(ligas);
+        FV.avisar((filtro || 'Todas las competiciones') + ': ' + n + (n === 1 ? ' partido.' : ' partidos.'));
+      },
       elegir: function (b) { FV.ir('partidos', { elegido: b.dataset.id }); },
       otro: function () { FV.volver(); },
       confirmar: function (formulario, p) {
@@ -213,7 +246,7 @@
 
   /* ---------- P10 Ponerse al día (partido ya empezado) ---------- */
   FV.pantallas.aldia = {
-    titulo: function () { return 'El partido ya ha empezado: minuto ' + P.e.minMostrado; },
+    titulo: function () { return 'El partido ya ha empezado: minuto ' + P.minutoTexto(); },
     volver: false,
     html: function () {
       return '<div class="tablero"><p class="marcador" id="marcador">' + P.marcadorTexto(P.e.marcadorMostrado) + '</p></div>' +
@@ -247,7 +280,10 @@
   function textoDatos() {
     var e = P.e;
     if (e.finalizado) return 'Partido terminado.';
-    return e.internet ? ui.estado(true, 'Datos en directo.')
+    /* El descuento va aquí y no en el tablero: arriba añadiría una línea y desplazaría los controles rápidos. */
+    var d = e.descuento;
+    var descuento = d && d.parte === e.parte && !e.enDescanso ? ' Descuento: ' + d.minutos + (d.minutos === 1 ? ' minuto.' : ' minutos.') : '';
+    return e.internet ? ui.estado(true, 'Datos en directo.') + descuento
       : ui.estado(false, 'Sin actualizar desde el minuto ' + e.sinActualizarDesde + '. El aviso está al final de la pantalla.');
   }
 
@@ -255,7 +291,7 @@
   function textoMinuto() {
     var e = P.e;
     if (e.sinEmpezar) return 'Empieza a las ' + e.p.hora;
-    return e.enDescanso ? 'Descanso' : 'Minuto ' + e.minMostrado;
+    return e.enDescanso ? 'Descanso' : 'Minuto ' + P.minutoTexto();
   }
 
   function textoUltimo() {

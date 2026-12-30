@@ -9,6 +9,7 @@
 > - **Sonido de los eventos** (Vibración y narración): pitidos con el ritmo de cada patrón, para iPhone (no vibra desde la web) o para quien nota poco la vibración.
 > - **App Android**: `js/nativo.js` conecta con el plugin nativo de la APK (vibración con intensidad real, voz nativa, pantalla encendida). Ver `../app-android/README.md`.
 > - **Bluetooth real** (`js/bluetooth.js`): «Conectar accesorio» abre la ventana del sistema con los dispositivos Bluetooth cercanos de verdad (Web Bluetooth en Chrome; plugin nativo en la APK), conecta, lee la batería real si el dispositivo la ofrece y avisa si se desconecta.
+> - **Cambios tras la evaluación de expertos**: minutos de descuento, goleador en todos los niveles de narración, cola de vibraciones (un evento ya no corta al anterior), botón directo «Inicio»/«Partido», filtro por competición, «Enviar sugerencias» en Configuración y avisos de conexión que dicen qué hacer.
 > - Texto «Muy grande» con zoom al 200 %: sin desplazamiento horizontal en ninguna pantalla y con menos palabras partidas.
 
 App móvil accesible para seguir partidos de fútbol con un accesorio háptico, patrones de vibración y audiodescripción. Este prototipo es una **web móvil** en HTML, CSS y JavaScript, sin instalación ni dependencias.
